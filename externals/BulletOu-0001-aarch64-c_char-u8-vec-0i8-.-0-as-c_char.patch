@@ -1,0 +1,39 @@
+From 30146faeacd17efc13a2cfcc94ba5c958a6d16dd Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Tue, 3 Nov 2026 12:38:19 +0900
+Subject: [PATCH] =?UTF-8?q?aarch64=E5=AF=BE=E5=BF=9C:=20c=5Fchar=E3=81=8Cu?=
+ =?UTF-8?q?8=E3=81=AE=E3=81=9F=E3=82=81=20vec![0i8;..]=20=E3=82=92=200=20a?=
+ =?UTF-8?q?s=20c=5Fchar=20=E3=81=AB?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ crates/cuda_cpp/src/lib.rs | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/crates/cuda_cpp/src/lib.rs b/crates/cuda_cpp/src/lib.rs
+index fbf3dfa..0c11d0c 100644
+--- a/crates/cuda_cpp/src/lib.rs
++++ b/crates/cuda_cpp/src/lib.rs
+@@ -18,7 +18,7 @@ pub struct CudaCppError {
+ 
+ impl CudaCppError {
+     fn from_last_error(code: i32) -> Self {
+-        let mut bytes = vec![0i8; 1024];
++        let mut bytes = vec![0 as c_char; 1024];
+         let fallback = format!("C++/CUDA backend failed with code {code}");
+         // SAFETY: `bytes` is a valid writable C buffer.
+         let status = unsafe { ffi::bulletou_cuda_cpp_last_error(bytes.as_mut_ptr(), bytes.len()) };
+@@ -509,7 +509,7 @@ impl Drop for I32Buffer {
+ }
+ 
+ pub fn device_name(device: i32) -> Result<String> {
+-    let mut bytes = vec![0i8; 256];
++    let mut bytes = vec![0 as c_char; 256];
+     // SAFETY: `bytes` is a valid writable C buffer.
+     check(unsafe { ffi::bulletou_cuda_cpp_device_name(device, bytes.as_mut_ptr(), bytes.len()) })?;
+     // SAFETY: backend returns a nul-terminated string on success.
+-- 
+2.43.0
+

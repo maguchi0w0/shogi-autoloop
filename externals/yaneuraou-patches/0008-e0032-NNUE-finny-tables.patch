@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Sat, 14 Nov 2026 11:45:52 +0900
+Subject: [PATCH] =?UTF-8?q?e0032:=20NNUE=E3=81=ABfinny=20tables=E3=82=92?=
+ =?UTF-8?q?=E5=85=A5=E3=82=8C=E3=82=8B?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ source/eval/nnue/nnue_feature_transformer.h | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/source/eval/nnue/nnue_feature_transformer.h b/source/eval/nnue/nnue_feature_transformer.h
+index 2f77af7..6f2c62a 100644
+--- a/source/eval/nnue/nnue_feature_transformer.h
++++ b/source/eval/nnue/nnue_feature_transformer.h
+@@ -8,6 +8,13 @@
+ 
+ #if defined(EVAL_NNUE)
+ 
++#if !defined(USE_FINNY_TABLES)
++#define USE_FINNY_TABLES
++#endif
++#if !defined(USE_FINNY_RESET)
++#define USE_FINNY_RESET
++#endif
++
+ #if defined(SFNNwoPSQT)
+ #define USE_ELEMENT_WISE_MULTIPLY
+ #endif
+-- 
+2.43.0
+

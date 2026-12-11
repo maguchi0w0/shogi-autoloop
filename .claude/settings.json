@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tools/build_yaneuraou.sh *)",
+      "Bash(.venv/bin/python tools/*)",
+      "Bash(.venv/bin/python autoloop/*)",
+      "Bash(YaneuraOu/bin/*)",
+      "Bash(work/*/bin/*)"
+    ],
+    "deny": [
+      "Read(./floodgate.json)",
+      "Edit(./floodgate.json)",
+      "Bash(cat floodgate.json)",
+      "Read(./config/discord_webhook.url)",
+      "Edit(./config/discord_webhook.url)"
+    ]
+  }
+}

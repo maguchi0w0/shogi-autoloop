@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 03:20:49 +0900
+Subject: [PATCH] =?UTF-8?q?e0072:=20near=5Fmiss=E3=81=AEe0056=E3=81=A8mult?=
+ =?UTF-8?q?i-cut=E8=A3=9C=E6=AD=A3=E5=B1=A5=E6=AD=B4(e0019)=E3=82=92?=
+ =?UTF-8?q?=E5=90=8C=E6=99=82=E3=81=AB=E5=85=A5=E3=82=8C=E3=82=8B?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ source/engine/yaneuraou-engine/yaneuraou-search.cpp | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 4ba9faa..c764d5c 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,6 +44,8 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
++int spsa_mc_corr_mult = 664;
++TUNE(SetRange(0, 1328), spsa_mc_corr_mult);
+ constexpr int spsa_sync_ttpv_r = 2805;
+ constexpr int spsa_sync_cutnode_r = 4031;
+ constexpr int spsa_sync_lmr_base = 939;
+@@ -3078,7 +3080,7 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+         // 🌈 これ書かないとR70ぐらい弱くなる。
+         else if (PvNode)
+         {
+-			unadjustedStaticEval = evaluate(pos);
++			evaluate(pos);
+ 
+ 			/*
+ 				 🤔 : ここでevaluate() が必須な理由がよくわからない。
+@@ -3865,6 +3867,12 @@ moves_loop:  // When in check, search starts here
+             else if (value >= beta && !is_decisive(value))
+             {
+                 ttMoveHistory << std::max(-421 - 110 * depth, -3375);
++                if (!ss->inCheck && is_valid(ss->staticEval) && value > ss->staticEval)
++                {
++                    const int bonus = std::clamp(int(value - ss->staticEval) * spsa_mc_corr_mult / 1024,
++                                                 -CORRECTION_HISTORY_LIMIT / 4, CORRECTION_HISTORY_LIMIT / 4);
++                    update_correction_history(pos, ss, *this, bonus);
++                }
+                 return value;
+             }
+ 
+-- 
+2.43.0
+

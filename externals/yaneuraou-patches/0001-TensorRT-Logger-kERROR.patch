@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Tue, 3 Nov 2026 12:38:19 +0900
+Subject: [PATCH] =?UTF-8?q?TensorRT=E3=81=AELogger=E3=81=A7kERROR=E4=BB=A5?=
+ =?UTF-8?q?=E4=B8=8A=E3=82=82=E8=A1=A8=E7=A4=BA=E3=81=99=E3=82=8B=EF=BC=88?=
+ =?UTF-8?q?=E5=8E=9F=E5=9B=A0=E8=AA=BF=E6=9F=BB=E7=94=A8=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ source/eval/deep/nn_tensorrt.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/source/eval/deep/nn_tensorrt.cpp b/source/eval/deep/nn_tensorrt.cpp
+index 1c34fb8..320b712 100644
+--- a/source/eval/deep/nn_tensorrt.cpp
++++ b/source/eval/deep/nn_tensorrt.cpp
+@@ -34,7 +34,7 @@ namespace {
+ 		}
+ 		void log(Severity severity, const char* msg) noexcept
+ 		{
+-			if (severity == Severity::kINTERNAL_ERROR) {
++			if (severity <= Severity::kERROR) {
+ 				std::cerr << error_type(severity) << msg << std::endl;
+ 			}
+ 		}
+-- 
+2.43.0
+

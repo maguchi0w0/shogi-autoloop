@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 19:10:44 +0900
+Subject: [PATCH] =?UTF-8?q?e0045:=20=E5=AE=9A=E6=95=B0=E3=82=92=E5=9B=BA?=
+ =?UTF-8?q?=E5=AE=9A=20{'spsa=5Fsync=5Fttpv=5Fr':=202805,=20'spsa=5Fsync?=
+ =?UTF-8?q?=5Fcutnode=5Fr':=204031,=20'spsa=5Fsync=5Flmr=5Fbase':=20939,?=
+ =?UTF-8?q?=20'spsa=5Fsync=5Fquiet=5Ffut':=20107,=20'spsa=5Fsync=5Ffut=5Fi?=
+ =?UTF-8?q?mproving':=202765,=20'spsa=5Fsync=5Fquiet=5Fsee':=2025,=20'spsa?=
+ =?UTF-8?q?=5Fsync=5Fpawnhist=5Fpos':=201112,=20'spsa=5Fsync=5Fsingular=5F?=
+ =?UTF-8?q?div':=2061}?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../yaneuraou-engine/yaneuraou-search.cpp     | 24 +++++++------------
+ 1 file changed, 8 insertions(+), 16 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 8176077..26d4b27 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,22 +44,14 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
+-int spsa_sync_ttpv_r = 3023;
+-TUNE(SetRange(1500, 4500), spsa_sync_ttpv_r);
+-int spsa_sync_cutnode_r = 4026;
+-TUNE(SetRange(2000, 6000), spsa_sync_cutnode_r);
+-int spsa_sync_lmr_base = 948;
+-TUNE(SetRange(300, 1700), spsa_sync_lmr_base);
+-int spsa_sync_quiet_fut = 119;
+-TUNE(SetRange(40, 240), spsa_sync_quiet_fut);
+-int spsa_sync_fut_improving = 2789;
+-TUNE(SetRange(0, 5600), spsa_sync_fut_improving);
+-int spsa_sync_quiet_see = 23;
+-TUNE(SetRange(5, 50), spsa_sync_quiet_see);
+-int spsa_sync_pawnhist_pos = 1104;
+-TUNE(SetRange(300, 2200), spsa_sync_pawnhist_pos);
+-int spsa_sync_singular_div = 63;
+-TUNE(SetRange(30, 126), spsa_sync_singular_div);
++constexpr int spsa_sync_ttpv_r = 2805;
++constexpr int spsa_sync_cutnode_r = 4031;
++constexpr int spsa_sync_lmr_base = 939;
++constexpr int spsa_sync_quiet_fut = 107;
++constexpr int spsa_sync_fut_improving = 2765;
++constexpr int spsa_sync_quiet_see = 25;
++constexpr int spsa_sync_pawnhist_pos = 1112;
++constexpr int spsa_sync_singular_div = 61;
+ constexpr int spsa_cntcv_w24 = 7982;
+ constexpr int spsa_cntcv_w6 = 6307;
+ constexpr int spsa_cntcv_none = 63856;
+-- 
+2.43.0
+

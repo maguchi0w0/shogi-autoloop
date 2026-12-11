@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 07:17:34 +0900
+Subject: [PATCH] =?UTF-8?q?e0072:=20=E5=AE=9A=E6=95=B0=E3=82=92=E5=9B=BA?=
+ =?UTF-8?q?=E5=AE=9A=20{'spsa=5Fmc=5Fcorr=5Fmult':=20664}?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ source/engine/yaneuraou-engine/yaneuraou-search.cpp | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index c764d5c..6ffd7fe 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,8 +44,7 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
+-int spsa_mc_corr_mult = 664;
+-TUNE(SetRange(0, 1328), spsa_mc_corr_mult);
++constexpr int spsa_mc_corr_mult = 664;
+ constexpr int spsa_sync_ttpv_r = 2805;
+ constexpr int spsa_sync_cutnode_r = 4031;
+ constexpr int spsa_sync_lmr_base = 939;
+-- 
+2.43.0
+

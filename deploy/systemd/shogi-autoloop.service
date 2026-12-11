@@ -1,0 +1,17 @@
+[Unit]
+Description=将棋AI 自動強化ループ（グラフ本体）
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__SHOGI_ROOT__
+Environment=PYTHONUNBUFFERED=1
+ExecStart=__SHOGI_ROOT__/.venv/bin/python __SHOGI_ROOT__/autoloop/graph.py run
+# autoloop/STOP で止めたとき（正常終了）は再起動しない。落ちたときだけ1分後に再起動
+Restart=on-failure
+RestartSec=60
+StandardOutput=append:__SHOGI_ROOT__/logs/autoloop/graph.log
+StandardError=append:__SHOGI_ROOT__/logs/autoloop/graph.log
+
+[Install]
+WantedBy=default.target

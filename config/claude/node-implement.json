@@ -1,0 +1,18 @@
+{
+  "_説明": "3 実装。実験の作業コピーの source/ だけ読み書きできる。コマンドは一切実行できない（git diff --output で任意の場所に書けるため）。差分はグラフ本体が取る",
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Read(/__SHOGI_ROOT__/work/*/YaneuraOu/source/**)", "Grep(/__SHOGI_ROOT__/work/*/YaneuraOu/source/**)", "Glob(/__SHOGI_ROOT__/work/*/YaneuraOu/source/**)",
+      "Edit(/__SHOGI_ROOT__/work/*/YaneuraOu/source/**)",
+      "Read(/__SHOGI_ROOT__/deps/stockfish/**)", "Grep(/__SHOGI_ROOT__/deps/stockfish/**)",
+      "Read(/__SHOGI_ROOT__/autoloop/state/ctx/**)"
+    ],
+    "deny": [
+      "Bash", "WebSearch", "WebFetch", "NotebookEdit", "Task", "Agent",
+      "Edit(/__SHOGI_ROOT__/work/*/YaneuraOu/source/Makefile*)",
+      "Read(~/.ssh/**)", "Read(~/.claude/**)", "Read(~/.config/**)", "Read(~/.git-credentials)", "Read(~/.claude.json)",
+      "Read(**/floodgate*)", "Read(**/*.env)"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "_説明": "R1 情報収集。Webだけ使える。PCのファイルは一切読めない（読んだ秘密をWebFetchで外へ送る経路を断つ）。2026-11-03 設計レビューで作り直し",
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": ["WebSearch", "WebFetch"],
+    "deny": ["Read", "Grep", "Glob", "Bash", "Edit", "Write", "NotebookEdit", "Task", "Agent"]
+  }
+}

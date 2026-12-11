@@ -1,0 +1,8 @@
+{
+  "arch": "NNUE_halfkp_256x2_32_32",
+  "teacher": "__SHOGI_ROOT__/teachers/test",
+  "positions_per_superbatch": 100000,
+  "superbatches": 1,
+  "max_epochs": 1,
+  "tag": "smoke-halfkp"
+}

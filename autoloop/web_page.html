@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>将棋AI 状況</title>
+<style>
+:root {
+  --bg: #f5f6f3; --card: #ffffff; --ink: #1d2420; --sub: #5d6862; --line: #dfe3dd;
+  --accent: #2f6f4f; --good: #2f7d4a; --bad: #b2453a; --warn: #a8701a; --muted: #8a938d;
+  --chip: #eef1ec; --bar: #d6ddd5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141816; --card: #1d2320; --ink: #e5ebe6; --sub: #a1aca5; --line: #303833;
+    --accent: #7cc39b; --good: #72c08b; --bad: #ec8579; --warn: #e2b062; --muted: #7d8780;
+    --chip: #262d29; --bar: #38413b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+header { padding: 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+.sub { color: var(--sub); font-size: 12px; }
+main { padding: 0 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.wide { grid-column: 1 / -1; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+.chip b { font-weight: 600; }
+.ok { color: var(--good); } .ng { color: var(--bad); } .wn { color: var(--warn); } .mu { color: var(--muted); }
+.big { font-size: 30px; font-weight: 650; letter-spacing: -0.5px; }
+.kpis { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 8px; }
+.kpis div span { display: block; color: var(--sub); font-size: 12px; }
+.t { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--sub); font-weight: 500; white-space: nowrap; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.click { cursor: pointer; }
+tr.detail td { background: var(--chip); color: var(--sub); white-space: pre-wrap; }
+.bar { height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.tabs button.on { background: var(--accent); color: var(--card); border-color: var(--accent); }
+svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--sub); font-size: 11px; }
+a { color: var(--accent); }
+.empty { color: var(--muted); padding: 8px 0; }
+.err { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>将棋AI 状況</h1>
+  <a href="graph">いまの作業（グラフ）</a>
+  <a href="kifu">棋譜</a>
+  <span class="sub" id="updated">読み込み中…</span>
+</header>
+<main>
+  <section class="card wide"><h2>いまの状態</h2><div class="chips" id="health"></div></section>
+
+  <section class="card"><h2>Floodgate のレート（14日）</h2><div id="fg-kpi"></div><div id="fg-chart"></div></section>
+  <section class="card"><h2>進行中の対局</h2><div id="matches"></div></section>
+
+  <section class="card wide"><h2>試す施策の一覧（台帳）</h2><div class="tabs" id="idea-tabs"></div><div class="t" id="ideas"></div></section>
+
+  <section class="card wide"><h2>実験の結果</h2><div class="t" id="exps"></div></section>
+
+  <section class="card"><h2>強さの推移（物差し: もとの水匠5との差）</h2><div id="ys-chart"></div><div class="t" id="champs"></div></section>
+  <section class="card"><h2>Floodgate の最近の対局　<a href="kifu" style="font-size:13px;font-weight:400">棋譜を再生 →</a></h2><div class="t" id="games"></div></section>
+
+  <section class="card"><h2>情報源ごとの採用率</h2><div class="t" id="sources"></div></section>
+  <section class="card"><h2>出来事</h2><div class="t" id="events"></div></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "onclick") e.onclick = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k !== null && k !== undefined) e.append(k instanceof Node ? k : String(k));
+  return e;
+};
+const fmtTime = (s) => {
+  if (!s) return "";
+  const d = new Date(s);
+  if (isNaN(d)) return s;
+  return d.toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+const ago = (s) => {
+  if (!s) return null;
+  const m = (Date.now() - new Date(s)) / 60000;
+  return m < 1 ? "1分以内" : m < 60 ? `${Math.round(m)}分前` : m < 1440 ? `${Math.round(m / 60)}時間前` : `${Math.round(m / 1440)}日前`;
+};
+const sgn = (x, d = 1) => (x === null || x === undefined) ? "" : (x >= 0 ? "+" : "") + Number(x).toFixed(d);
+const safeUrl = (u) => /^https?:\/\//.test(u || "") ? u : null;
+
+function table(cols, data, opts = {}) {
+  if (!data.length) return el("div", { class: "empty" }, opts.empty || "なし");
+  const t = el("table");
+  t.append(el("tr", {}, ...cols.map((c) => el("th", {}, c.h))));
+  for (const r of data) {
+    const tr = el("tr");
+    for (const c of cols) {
+      const v = c.f ? c.f(r) : r[c.k];
+      tr.append(el("td", { class: c.n ? "n" : "" }, v));
+    }
+    if (opts.detail) {
+      const text = opts.detail(r);
+      if (text) {
+        tr.className = "click";
+        const d = el("tr", { class: "detail" }, el("td", { colspan: cols.length }, text));
+        d.hidden = true;
+        tr.onclick = () => (d.hidden = !d.hidden);
+        t.append(tr, d);
+        continue;
+      }
+    }
+    t.append(tr);
+  }
+  return t;
+}
+
+function lineChart(points, opts = {}) {
+  // points: [{x: Date, y, lo?, hi?}]
+  if (points.length === 0) return el("div", { class: "empty" }, opts.empty || "まだデータがありません");
+  const W = 460, H = 180, L = 42, R = 10, T = 10, B = 24;
+  const xs = points.map((p) => +p.x), ys = points.flatMap((p) => [p.y, p.lo ?? p.y, p.hi ?? p.y]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 3600e3; x1 += 3600e3; }
+  let y0 = Math.min(...ys, opts.base ?? Infinity), y1 = Math.max(...ys, opts.base ?? -Infinity);
+  const pad = Math.max((y1 - y0) * 0.15, opts.minPad || 5); y0 -= pad; y1 += pad;
+  const sx = (x) => L + (x - x0) / (x1 - x0) * (W - L - R), sy = (y) => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg"); s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const add = (tag, a, text) => { const e = document.createElementNS(ns, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; s.append(e); return e; };
+  for (let i = 0; i <= 3; i++) {
+    const y = y0 + (y1 - y0) * i / 3;
+    add("line", { x1: L, x2: W - R, y1: sy(y), y2: sy(y), stroke: "var(--line)" });
+    add("text", { x: L - 6, y: sy(y) + 4, "text-anchor": "end" }, Math.round(y));
+  }
+  if (opts.base !== undefined) add("line", { x1: L, x2: W - R, y1: sy(opts.base), y2: sy(opts.base), stroke: "var(--muted)", "stroke-dasharray": "3 3" });
+  add("text", { x: L, y: H - 6 }, fmtTime(new Date(x0)));
+  add("text", { x: W - R, y: H - 6, "text-anchor": "end" }, fmtTime(new Date(x1)));
+  for (const p of points) if (p.lo !== undefined && p.hi !== undefined)
+    add("line", { x1: sx(+p.x), x2: sx(+p.x), y1: sy(p.lo), y2: sy(p.hi), stroke: "var(--accent)", "stroke-opacity": 0.35, "stroke-width": 4 });
+  add("polyline", { points: points.map((p) => `${sx(+p.x)},${sy(p.y)}`).join(" "), fill: "none", stroke: "var(--accent)", "stroke-width": 2 });
+  for (const p of points) {
+    const c = add("circle", { cx: sx(+p.x), cy: sy(p.y), r: 3.5, fill: "var(--accent)" });
+    const tt = document.createElementNS(ns, "title"); tt.textContent = `${fmtTime(p.x)}  ${p.label ?? p.y}`; c.append(tt);
+  }
+  return s;
+}
+
+const STATUS = { new: "未着手", in_progress: "実験中", retry: "再挑戦待ち", adopted: "採用", rejected: "棄却", near_miss: "惜しい",
+  not_portable: "移植不可", manual: "手作業", project: "プロジェクト" };
+const RESULT = { adopted: "採用", rejected: "棄却", near_miss: "惜しい", not_portable: "移植不可", error: "エラー", manual: "手作業" };
+const NODE = { record: "記録済み", design: "設計", implement: "実装", build: "ビルド", smoke: "動作確認", stc: "短時間の検定",
+  mtc: "中時間の検定", fg: "本番寄りの検定", fetch: "資産の取得", ltc: "長時間の検定", prod: "本番相当の検定", sanitize: "検出ビルド", promote: "採用処理", diffcheck: "差分検査" };
+let ideaFilter = "open";
+
+function renderHealth(s) {
+  const k = s.kv, sys = s.system, chips = [];
+  const hbAge = sys.heartbeat ? (Date.now() - new Date(sys.heartbeat)) / 60000 : Infinity;
+  const chip = (label, value, cls = "") => el("span", { class: "chip" }, label + " ", el("b", { class: cls }, value));
+  chips.push(chip("ループ", sys.stop_file ? "停止ファイルあり" : hbAge < 5 ? "動作中" : `応答なし（${ago(sys.heartbeat) || "不明"}）`,
+    sys.stop_file || hbAge >= 5 ? "ng" : "ok"));
+  chips.push(chip("モード", k.mode === "floodgate" ? "Floodgate" : "検定"));
+  const champ = s.champions.length ? s.champions[s.champions.length - 1].version : "-";
+  chips.push(chip("チャンピオン", champ));
+  chips.push(chip("LLMノード", k.llm_blocked ? "停止中" : "動作中", k.llm_blocked ? "ng" : "ok"));
+  if (k.cpu_hold) chips.push(chip("CPUの仕事", "保留中", "wn"));
+  if (sys.floodgate_stop_file) chips.push(chip("Floodgate", "停止ファイルあり", "wn"));
+  chips.push(chip("ディスクの空き", `${Math.round(sys.disk_free * 100)}%（${sys.disk_free_tb.toFixed(1)}TB）`, sys.disk_free < 0.2 ? "ng" : ""));
+  chips.push(chip("負荷", `${sys.load[0].toFixed(1)} / ${sys.cpus}コア`));
+  if (sys.temp_max !== null) chips.push(chip("最高温度", `${sys.temp_max.toFixed(0)}℃`, sys.temp_max > 90 ? "ng" : sys.temp_max > 80 ? "wn" : ""));
+  const counts = {};
+  for (const i of s.ideas) counts[i.status] = (counts[i.status] || 0) + 1;
+  chips.push(chip("未着手の施策", counts.new || 0, (counts.new || 0) < 10 ? "wn" : ""));
+  if (k.research_last) chips.push(chip("前回の調査", ago(k.research_last)));
+  $("health").replaceChildren(...chips);
+  if (k.cpu_hold) $("health").append(el("div", { class: "sub", style: "width:100%" }, "保留の理由: " + k.cpu_hold));
+}
+
+function renderFloodgate(s) {
+  // レートは登録名ごとに別々に付く（登録名は版ごとに変わる）。数字と推移は、最後に記録した名前のものだけを出す
+  const nameOf = (x) => x.name || "my_engine";   // 名前を記録する前の行は my_engine
+  const all = s.floodgate.history.filter((x) => x.found), lastAll = all[all.length - 1];
+  const fg = s.floodgate, h = lastAll ? all.filter((x) => nameOf(x) === nameOf(lastAll)) : [], last = h[h.length - 1], kpi = $("fg-kpi");
+  const login = (fg.latest && fg.latest.login) || s.kv.floodgate_login;
+  kpi.replaceChildren();
+  const box = el("div", { class: "kpis" });
+  // レートが付く前に出す「手元の棋譜の勝敗」は、いまの登録名で指した局だけを数える（登録名がまだ無ければ全部）
+  const games = login ? fg.games.filter((g) => g.me === login) : fg.games;
+  const w = games.filter((g) => g.result === "WIN").length, l = games.filter((g) => g.result === "LOSE").length;
+  if (last) {
+    const first = h[0];
+    box.append(el("div", {}, el("span", {}, "14日レート"), el("b", { class: "big" }, last.rate)),
+      el("div", {}, el("span", {}, "順位（直近14日）"), el("b", {}, `${last.rank_active}位 / ${last.n_active}人`)),
+      el("div", {}, el("span", {}, "14日の勝敗"), el("b", {}, `${last.win}勝${last.loss}敗`)),
+      el("div", {}, el("span", {}, "最初から"), el("b", {}, sgn(last.rate - first.rate, 0))));
+  } else {
+    box.append(el("div", {}, el("span", {}, "レート"), el("b", { class: "big mu" }, "未計算")),
+      el("div", {}, el("span", {}, login ? `手元の棋譜の勝敗（${login}）` : "手元の棋譜の勝敗"), el("b", {}, `${w}勝${l}敗（${games.length}局）`)));
+  }
+  kpi.append(box);
+  if (last) {
+    const notes = [`登録名: ${nameOf(last)}`];
+    if (login && login !== nameOf(last)) notes.push(`いまの登録名 ${login} にはまだレートが付いていないので、前の名前のレートを出しています`);
+    const old = {};
+    for (const x of all) if (nameOf(x) !== nameOf(last)) old[nameOf(x)] = x;
+    for (const [n, x] of Object.entries(old)) notes.push(`以前の ${n}: 最後は ${x.rate}（${x.ts.slice(0, 10)}）`);
+    kpi.append(el("div", { class: "sub" }, notes.join("　／　") + "。レートは登録名ごとに別々に付きます"));
+  } else if (login) kpi.append(el("div", { class: "sub" }, `登録名: ${login}`));
+  if (!last) kpi.append(el("div", { class: "sub" }, "Floodgate は15局ほど指すとレートが付きます。付いたら推移を描き、Discord にも知らせます。"));
+  if (fg.latest && fg.latest.top) kpi.append(el("div", { class: "sub" },
+    "上位: " + fg.latest.top.map((p) => `${p.name} ${p.rate}`).join("、")));
+  if (fg.error) kpi.append(el("div", { class: "err" }, "レートの取得に失敗: " + fg.error));
+  $("fg-chart").replaceChildren(lineChart(h.map((x) => ({ x: new Date(x.ts), y: x.rate, label: `${x.rate}（${x.rank_active}位）` })),
+    { empty: "レートが付くと、ここに推移を描きます", minPad: 20 }));
+}
+
+function renderMatches(s) {
+  const box = $("matches"); box.replaceChildren();
+  if (!s.matches.length) return box.append(el("div", { class: "empty" }, "いまは対局していません"));
+  for (const m of s.matches) {
+    const pct = m.total ? m.done / m.total * 100 : 0;
+    box.append(el("div", { style: "margin-bottom:12px" },
+      el("div", {}, el("b", {}, `${m.engine1} 対 ${m.engine2}`), el("span", { class: "sub" }, `　${m.log}`)),
+      el("div", { class: "bar" }, el("i", { style: `width:${pct.toFixed(1)}%` })),
+      el("div", { class: "sub" }, `${m.done.toLocaleString()} / ${m.total.toLocaleString()}局　+${m.win} -${m.loss} =${m.draw}　Elo ${sgn(m.elo)}（95%: ${sgn(m.elo_low)} 〜 ${sgn(m.elo_high)}）${m.extra ? "　" + m.extra : ""}`)));
+  }
+}
+
+function renderIdeas(s) {
+  const groups = { open: ["未着手・実験中", (i) => ["new", "in_progress", "retry"].includes(i.status)],
+    adopted: ["採用", (i) => i.status === "adopted"], closed: ["棄却など", (i) => ["rejected", "near_miss", "not_portable"].includes(i.status)],
+    all: ["すべて", () => true] };
+  $("idea-tabs").replaceChildren(...Object.entries(groups).map(([key, [label, f]]) =>
+    el("button", { class: ideaFilter === key ? "on" : "", onclick: () => { ideaFilter = key; renderIdeas(s); } },
+      `${label}（${s.ideas.filter(f).length}）`)));
+  const data = s.ideas.filter(groups[ideaFilter][1]);
+  $("ideas").replaceChildren(table([
+    { h: "#", k: "id", n: true },
+    { h: "状態", f: (i) => el("span", { class: i.status === "adopted" ? "ok" : i.status === "in_progress" ? "wn" : i.status === "rejected" ? "mu" : "" }, STATUS[i.status] || i.status) },
+    { h: "施策", f: (i) => i.title },
+    { h: "対象", k: "target" },
+    { h: "期待Elo", f: (i) => sgn(i.expected_elo), n: true },
+    { h: "確度", f: (i) => i.confidence === null ? "" : Math.round(i.confidence * 100) + "%", n: true },
+    { h: "優先度", f: (i) => i.priority === null ? "" : i.priority.toFixed(3), n: true },
+    { h: "出典", f: (i) => { const u = safeUrl(i.source_url); return u ? el("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, i.source_name || "リンク") : (i.source_name || i.source_type); } },
+  ], data, { empty: "該当する施策はありません", detail: (i) => [i.claim, i.evidence && `根拠: ${i.evidence}`, i.retries ? `再挑戦 ${i.retries}回` : null].filter(Boolean).join("\n") }));
+}
+
+function renderExps(s) {
+  $("exps").replaceChildren(table([
+    { h: "実験", k: "id" },
+    { h: "施策", f: (e) => e.title || `案${e.idea_id}` },
+    { h: "段階・結果", f: (e) => e.result ? el("span", { class: e.result === "adopted" ? "ok" : e.result === "error" ? "ng" : "mu" }, RESULT[e.result] || e.result) : el("span", { class: "wn" }, NODE[e.node] || e.node) },
+    { h: "Elo", f: (e) => e.elo === null ? "" : `${sgn(e.elo)}${e.elo_low !== null ? `（${sgn(e.elo_low)}〜${sgn(e.elo_high)}）` : ""}`, n: true },
+    { h: "開始", f: (e) => fmtTime(e.created) },
+    { h: "更新", f: (e) => ago(e.updated) },
+  ], s.experiments, { empty: "まだ実験はありません", detail: (e) => e.reason }));
+}
+
+function renderStrength(s) {
+  const ys = s.measurements.filter((m) => m.kind === "yardstick" && m.elo !== null);
+  $("ys-chart").replaceChildren(lineChart(ys.map((m) => ({ x: new Date(m.ts), y: m.elo, lo: m.elo_low ?? undefined, hi: m.elo_high ?? undefined,
+    label: `${m.champion}: ${sgn(m.elo)}（${m.games}局）` })), { base: 0, empty: "物差しの結果が出ると、ここに描きます（A/A試験の後）" }));
+  $("champs").replaceChildren(table([
+    { h: "版", k: "version" }, { h: "作成", f: (c) => fmtTime(c.created) }, { h: "元", k: "parent" },
+    { h: "実験", k: "experiment_id" }, { h: "保守値", f: (c) => sgn(c.conservative_elo), n: true },
+  ], s.champions.slice().reverse()));
+}
+
+function renderGames(s) {
+  const RES = { WIN: ["勝ち", "ok"], LOSE: ["負け", "ng"], DRAW: ["引き分け", ""], CENSORED: ["打ち切り", "mu"] };
+  $("games").replaceChildren(table([
+    { h: "日時", f: (g) => fmtTime(g.time) },
+    { h: "結果", f: (g) => { const [t, c] = RES[g.result] || ["?", "mu"]; return el("span", { class: c }, t); } },
+    { h: "相手", f: (g) => g.opponent },
+    { h: "相手のレート", f: (g) => g.opponent_rate ?? "", n: true },
+    { h: "手番", k: "side" }, { h: "手数", k: "moves", n: true }, { h: "終局", k: "reason" },
+    { h: "登録名", f: (g) => g.me || "" },   // 登録名は版ごとに変わるので、どの名前（版）で指した局かを出す
+    { h: "", f: (g) => el("a", { href: "kifu#id=" + encodeURIComponent(g.id) }, "再生") },
+  ], s.floodgate.games.slice(0, 15), { empty: "まだ対局はありません" }));
+}
+
+function render(s) {
+  $("updated").textContent = `更新 ${fmtTime(s.now)}（1分ごとに自動更新）`;
+  renderHealth(s); renderFloodgate(s); renderMatches(s); renderIdeas(s); renderExps(s); renderStrength(s); renderGames(s);
+  $("sources").replaceChildren(table([
+    { h: "情報源", k: "name" }, { h: "試した", k: "tried", n: true }, { h: "採用", k: "adopted", n: true },
+    { h: "採用率", f: (r) => r.tried ? Math.round(r.adopted / r.tried * 100) + "%" : "", n: true }, { h: "前回の巡回", f: (r) => ago(r.last_crawled) || "" },
+  ], s.sources));
+  $("events").replaceChildren(table([
+    { h: "日時", f: (e) => fmtTime(e.ts) }, { h: "種類", k: "kind" }, { h: "内容", k: "message" },
+  ], s.events.slice(0, 30)));
+}
+
+let last = null;
+async function load() {
+  try {
+    const r = await fetch("api/state", { cache: "no-store" });
+    const s = await r.json();
+    if (s.error) throw new Error(s.error);
+    last = s; render(s);
+  } catch (e) {
+    $("updated").replaceChildren(el("span", { class: "err" }, `読み込みに失敗: ${e.message}`), last ? "（前回の内容を表示中）" : "");
+  }
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

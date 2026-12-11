@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Mon, 9 Nov 2026 08:48:55 +0900
+Subject: [PATCH] =?UTF-8?q?e0012:=20improving=E3=81=AE=E6=99=82=E3=81=AFPr?=
+ =?UTF-8?q?obCut=E3=81=AE=E6=B7=B1=E3=81=95=E3=82=921=E6=89=8B=E6=B5=85?=
+ =?UTF-8?q?=E3=81=8F?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ source/engine/yaneuraou-engine/yaneuraou-search.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index e89dd4c..5609738 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,6 +44,10 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
++int spsa_probcut_beta_margin = 224;
++TUNE(SetRange(130, 448), spsa_probcut_beta_margin);
++int spsa_probcut_beta_improving = 61;
++TUNE(SetRange(0, 122), spsa_probcut_beta_improving);
+ 
+ 
+ // この構造体メンバーに対応するエンジンオプションを生やす
+@@ -3369,7 +3373,7 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+     // 直前の手を（ほぼ）安全に枝刈りできます。
+ 
+     // probCutに使うbeta値。
+-    probCutBeta = beta + 224 - 61 * improving;
++    probCutBeta = beta + spsa_probcut_beta_margin - spsa_probcut_beta_improving * improving;
+ 
+ 	if (depth >= 3
+         && !is_decisive(beta)
+@@ -3387,7 +3391,7 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+                       search_options.generate_all_legal_moves);
+ #endif
+ 
+-        Depth      probCutDepth = depth - 4;
++        Depth      probCutDepth = depth - 4 - improving;
+ 
+ 		// 💡 試行回数は2回(cutNodeなら4回)までとする。(よさげな指し手を3つ試して駄目なら駄目という扱い)
+         //     cf. Do move-count pruning in probcut : https://github.com/official-stockfish/Stockfish/commit/b87308692a434d6725da72bbbb38a38d3cac1d5f
+-- 
+2.43.0
+

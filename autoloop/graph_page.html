@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自動ループの作業</title>
+<style>
+:root {
+  --bg: #161512; --bg-top: #2e2a24; --panel: #262421; --panel-2: #302e2c; --line: #3d3a36;
+  --fg: #bababa; --fg-strong: #e8e8e8; --muted: #8a8784; --dim: #5f5c58;
+  --run: #6fb54a; --run-bg: rgba(111, 181, 74, .14); --wait: #d9a43c; --wait-bg: rgba(217, 164, 60, .12);
+  --stop: #d8695b; --stop-bg: rgba(216, 105, 91, .13); --accent: #6aa9d8;
+  --shadow: 0 2px 2px rgba(0,0,0,.14), 0 3px 1px -2px rgba(0,0,0,.2), 0 1px 5px rgba(0,0,0,.12);
+  --f: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; --f-mono: ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ecebe9; --bg-top: #ffffff; --panel: #ffffff; --panel-2: #f2f1ef; --line: #dcdad7;
+    --fg: #4d4d4d; --fg-strong: #222; --muted: #787878; --dim: #b5b2ae;
+    --run: #3f8a1f; --run-bg: rgba(63, 138, 31, .1); --wait: #a8701a; --wait-bg: rgba(168, 112, 26, .1);
+    --stop: #b8483a; --stop-bg: rgba(184, 72, 58, .1); --accent: #3a7bb0;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #ecebe9; --bg-top: #ffffff; --panel: #ffffff; --panel-2: #f2f1ef; --line: #dcdad7;
+  --fg: #4d4d4d; --fg-strong: #222; --muted: #787878; --dim: #b5b2ae;
+  --run: #3f8a1f; --run-bg: rgba(63, 138, 31, .1); --wait: #a8701a; --wait-bg: rgba(168, 112, 26, .1);
+  --stop: #b8483a; --stop-bg: rgba(184, 72, 58, .1); --accent: #3a7bb0;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--fg); font: 14px/1.5 var(--f); background: linear-gradient(var(--bg-top), var(--bg) 110px) no-repeat; min-height: 100vh; }
+a { color: var(--accent); text-decoration: none; }
+header { min-height: 50px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 16px; }
+header .logo { font-size: 18px; color: var(--fg-strong); }
+header .logo b { color: var(--muted); font-weight: 400; }
+header nav { display: flex; gap: 14px; font-size: 13px; }
+header .upd { color: var(--muted); font-size: 12px; margin-left: auto; }
+.layout { display: grid; gap: 16px; padding: 0 16px 32px; grid-template-columns: minmax(0, 1fr) 360px; max-width: 1500px; margin: 0 auto; align-items: start; }
+@media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.box { background: var(--panel); border-radius: 6px; box-shadow: var(--shadow); padding: 14px; min-width: 0; }
+h2 { font-size: 13px; font-weight: 600; color: var(--fg-strong); margin: 0 0 10px; }
+h3 { font-size: 12px; font-weight: 500; color: var(--muted); margin: 16px 0 8px; letter-spacing: .05em; }
+h3:first-of-type { margin-top: 0; }
+
+/* グラフ */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px 0; }
+.node { position: relative; flex: 1 1 100px; max-width: 170px; min-width: 0; min-height: 64px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: default; }
+.node .tag { font: 10px/1.4 var(--f-mono); color: var(--muted); }
+.node .nm { color: var(--fg-strong); font-weight: 600; font-size: 13px; line-height: 1.3; }
+.node .st { font-size: 11px; margin-top: 3px; color: var(--muted); }
+.node.running { border-color: var(--run); background: var(--run-bg); }
+.node.running .st { color: var(--run); }
+.node.running::after { content: ""; position: absolute; inset: -4px; border-radius: 9px; border: 2px solid var(--run); opacity: 0; animation: pulse 1.8s ease-out infinite; }
+@keyframes pulse { 0% { opacity: .7; transform: scale(.97); } 100% { opacity: 0; transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .node.running::after { animation: none; opacity: .5; } }
+.node.waiting { border-color: var(--wait); background: var(--wait-bg); }
+.node.waiting .st { color: var(--wait); }
+.node.stopped { border-color: var(--stop); background: var(--stop-bg); }
+.node.stopped .st { color: var(--stop); }
+.node.future { opacity: .45; border-style: dashed; }
+.node .ids { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.node .ids span { font: 10px/1.5 var(--f-mono); padding: 0 5px; border-radius: 3px; background: var(--bg); color: var(--fg-strong); }
+.arrow { width: 22px; display: grid; place-items: center; color: var(--dim); font-size: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 14px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; border: 1px solid; }
+
+/* 右側 */
+.side { display: grid; gap: 16px; }
+.slot { padding: 10px 12px; border-radius: 6px; background: var(--panel-2); border-left: 3px solid var(--dim); margin-bottom: 8px; }
+.slot.running { border-left-color: var(--run); }
+.slot.waiting { border-left-color: var(--wait); }
+.slot.stopped { border-left-color: var(--stop); }
+.slot .h { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
+.slot .t { color: var(--fg-strong); font-weight: 600; margin-top: 2px; }
+.slot .d { font-size: 12px; margin-top: 2px; }
+.bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; background: var(--run); }
+.alert { padding: 10px 12px; border-radius: 6px; background: var(--stop-bg); border: 1px solid var(--stop); color: var(--fg-strong); margin-bottom: 8px; font-size: 13px; }
+.alert b { color: var(--stop); }
+.info { padding: 8px 12px; border-radius: 6px; background: var(--wait-bg); border: 1px solid var(--wait); margin-bottom: 8px; font-size: 13px; }
+.log { list-style: none; margin: 0; padding: 0; font-size: 12px; max-height: 420px; overflow-y: auto; }
+.log li { padding: 3px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 6px; }
+.log .tm { color: var(--muted); font-family: var(--f-mono); }
+.log .ng { color: var(--stop); }
+.exps { width: 100%; border-collapse: collapse; font-size: 13px; }
+.exps td, .exps th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.exps th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.empty { color: var(--muted); }
+.err { color: var(--stop); }
+</style>
+</head>
+<body>
+<header>
+  <a href="./" class="logo">将棋AI<b> / 自動ループの作業</b></a>
+  <nav><a href="./">状況</a><a href="kifu">棋譜</a></nav>
+  <span class="upd" id="upd">読み込み中…</span>
+</header>
+<div class="layout">
+  <section class="box">
+    <h2>グラフ（いまどこで何をしているか）</h2>
+    <div id="graph"></div>
+    <div class="legend">
+      <span><i style="border-color:var(--run);background:var(--run-bg)"></i>実行中</span>
+      <span><i style="border-color:var(--wait);background:var(--wait-bg)"></i>順番待ち（実験が止まっている）</span>
+      <span><i style="border-color:var(--stop);background:var(--stop-bg)"></i>止まっている</span>
+      <span><i style="border-color:var(--line);border-style:dashed"></i>まだ動かしていない</span>
+      <span>e0001 などは、その段階にいる実験</span>
+    </div>
+    <h3 style="margin-top:20px">進行中の実験</h3>
+    <div id="exps"></div>
+  </section>
+  <aside class="side">
+    <section class="box"><h2>いまの作業</h2><div id="alerts"></div><div id="slots"></div></section>
+    <section class="box"><h2>最近の動き（グラフ本体のログ）</h2><ul class="log" id="log"></ul></section>
+  </aside>
+</div>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else e.setAttribute(k, v); }
+    for (const k of kids) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : String(k));
+    return e;
+  };
+  const dur = (sec) => sec == null ? "" : sec < 60 ? `${Math.round(sec)}秒` : sec < 3600 ? `${Math.round(sec / 60)}分` : sec < 86400 ? `${(sec / 3600).toFixed(1)}時間` : `${(sec / 86400).toFixed(1)}日`;
+  const since = (iso) => iso ? dur((Date.now() - new Date(iso)) / 1000) + "前" : "";
+
+  // グラフのノード。exp はその段階の実験のノード名（graph.py の node）、llm は claude の作業場所の名前
+  const ROWS = [
+    { title: "外側ループ（知識の取り込み）", nodes: [
+      { id: "research", tag: "LLM・Opus", name: "R1 情報収集・S 自主発案", llm: ["R1", "S"], desc: "公開情報を調べ、自分でも案を出す（週1回と、未着手が10件を切ったとき）" },
+      { id: "extract", tag: "LLM・Sonnet", name: "R2 案の抽出", llm: ["R2"], desc: "調べた内容から試せる案を取り出して台帳に入れる" },
+      { id: "rank", tag: "計算", name: "R3 優先順位", desc: "期待値・確度・手間と情報源の採用率で並べる" },
+      { id: "ledger", tag: "記録", name: "台帳", desc: "試す施策の一覧" },
+    ] },
+    { title: "内側ループ（実装と検証） 前半", nodes: [
+      { id: "select", tag: "計算", name: "1 選択", desc: "台帳から次に試す案を選ぶ" },
+      { id: "design", tag: "LLM・Opus", name: "2 設計", exp: ["design"], llm: ["design"], desc: "やねうら王への移し方を決める" },
+      { id: "implement", tag: "LLM・Opus", name: "3 実装", exp: ["implement"], llm: ["implement"], desc: "コードを変える（コマンドは実行できない）" },
+      { id: "diffcheck", tag: "CPU", name: "差分検査", exp: ["diffcheck"], desc: "触ってはいけない場所を変えていないか" },
+      { id: "build", tag: "CPU", name: "ビルド", exp: ["build", "prepare"], desc: "候補をビルドする（設定だけの案は準備のみ）" },
+      { id: "smoke", tag: "CPU", name: "動作確認", exp: ["smoke"], desc: "短い対局で落ちないか" },
+      { id: "rebase_check", tag: "CPU", name: "土台の確認", exp: ["rebase_check"], desc: "チャンピオンが変わっていたら作り直す" },
+    ] },
+    { title: "内側ループ 後半（検定と採用）", nodes: [
+      { id: "stc", tag: "CPU・対局", name: "短時間の検定", exp: ["stc"], desc: "超短時間のSPRT" },
+      { id: "mtc", tag: "CPU・対局", name: "中時間の検定", exp: ["mtc"], desc: "15秒+0.5秒・2スレッドのSPRT" },
+      { id: "fg", tag: "CPU・対局", name: "本番寄りの検定", exp: ["fetch", "fg"], desc: "定跡・設定の案。初期局面から30秒+1秒・4スレッドのSPRT" },
+      { id: "ltc", tag: "CPU・対局", name: "長時間の検定", exp: ["ltc"], desc: "本番に近い時間で確認" },
+      { id: "prod", tag: "CPU・対局", name: "本番相当", exp: ["prod"], desc: "非退行の検定" },
+      { id: "sanitize", tag: "CPU", name: "検出ビルド", exp: ["sanitize"], desc: "メモリの誤りなどを検出するビルドで確認" },
+      { id: "promote", tag: "スクリプト", name: "7 採用", exp: ["promote"], desc: "新しいチャンピオンにする" },
+      { id: "record", tag: "LLM・Sonnet", name: "8 記録", exp: ["record"], llm: ["record"], desc: "結果を要約して知識に残す" },
+    ] },
+    { title: "測定と監視", nodes: [
+      { id: "yardstick", tag: "CPU・対局", name: "物差し", desc: "週1回、もとの水匠5と20,000局" },
+      { id: "floodgate", tag: "CPU・対局", name: "Floodgateモード", desc: "7日に2日ほど、Floodgateで指す" },
+      { id: "monitor", tag: "計算", name: "M 監視", desc: "Floodgateの時間切れ・反則を数える" },
+      { id: "digest", tag: "通知", name: "1日のまとめ", desc: "Discordに送る" },
+    ] },
+    { title: "まだ動かしていないもの", nodes: [
+      { id: "G", future: true, tag: "CPU・対局", name: "G ガントレット" },
+      { id: "D", future: true, tag: "LLM・Sonnet", name: "D 統計診断" },
+      { id: "P", future: true, tag: "LLM・Opus", name: "P プロジェクト枠" },
+      { id: "X", future: true, tag: "LLM", name: "メタループ" },
+    ] },
+  ];
+
+  function nodeStates(a) {
+    const st = {};
+    const set = (id, cls, text, ids) => { st[id] = { cls, text, ids: [...((st[id] && st[id].ids) || []), ...(ids || [])] }; };
+    const cpuHold = a.kv.cpu_hold, fgMode = a.kv.mode === "floodgate";
+    const llmJobs = a.jobs.filter((j) => j.kind === "llm");
+    // 実験がいる段階
+    for (const n of ROWS.flatMap((r) => r.nodes)) {
+      if (!n.exp) continue;
+      const here = a.experiments.filter((e) => n.exp.includes(e.node.replace(/_running$/, "")));
+      if (!here.length) continue;
+      const running = here.filter((e) => e.node.endsWith("_running"));
+      const isLLM = n.tag.startsWith("LLM");
+      if (running.length) set(n.id, "running", "実行中", here.map((e) => e.id));
+      else if (!isLLM && (cpuHold || fgMode)) set(n.id, cpuHold ? "stopped" : "waiting", cpuHold ? "CPUの仕事を保留中" : "Floodgateモードの間は待つ", here.map((e) => e.id));
+      else if (isLLM && a.kv.llm_blocked) set(n.id, "stopped", "LLMノード停止中", here.map((e) => e.id));
+      else set(n.id, "waiting", "順番待ち", here.map((e) => e.id));
+    }
+    // Claude が動いている段階
+    for (const j of llmJobs) {
+      const n = ROWS.flatMap((r) => r.nodes).find((x) => x.llm && x.llm.includes(j.node));
+      if (n) set(n.id, "running", `実行中（${dur(j.elapsed)}）`);
+    }
+    // 対局
+    for (const j of a.jobs.filter((j) => j.kind === "match")) {
+      if (j.engine2 === "anchor-suisho5") set("yardstick", "running", `実行中（${dur(j.elapsed)}）`);
+    }
+    // Floodgate
+    const fc = a.floodgate_client;
+    if (fgMode) {
+      const playing = fc && fc.status === "playing";
+      set("floodgate", "running", playing ? `対局中: ${fc.black} 対 ${fc.white}（${fc.moves}手）` : "対局待ち");
+    }
+    if (a.kv.llm_blocked) for (const id of ["research", "extract"]) if (!st[id]) set(id, "stopped", "LLMノード停止中");
+    return st;
+  }
+
+  function renderGraph(a) {
+    const st = nodeStates(a);
+    const box = $("graph");
+    box.replaceChildren(...ROWS.map((row) => {
+      const flow = el("div", { class: "flow" });
+      row.nodes.forEach((n, i) => {
+        if (i) flow.append(el("div", { class: "arrow" }, "→"));
+        const s = st[n.id];
+        const node = el("div", { class: "node" + (n.future ? " future" : s ? " " + s.cls : ""), title: n.desc || "" },
+          el("div", { class: "tag" }, n.tag), el("div", { class: "nm" }, n.name),
+          el("div", { class: "st" }, n.future ? "未実装" : s ? s.text : ""),
+          s && s.ids.length ? el("div", { class: "ids" }, ...s.ids.map((x) => el("span", {}, x))) : null);
+        flow.append(node);
+      });
+      return el("div", {}, el("h3", {}, row.title), flow);
+    }));
+  }
+
+  function renderSide(a) {
+    // 止まっている理由
+    const alerts = [];
+    if (!a.graph_pid) alerts.push(el("div", { class: "alert" }, el("b", {}, "グラフ本体が動いていません。"), " systemd の shogi-autoloop を確認してください。"));
+    if (a.system.stop_file) alerts.push(el("div", { class: "alert" }, el("b", {}, "停止ファイルがあります"), "（autoloop/STOP）"));
+    if (a.kv.cpu_hold) alerts.push(el("div", { class: "alert" }, el("b", {}, "CPUの仕事を保留中: "), a.kv.cpu_hold));
+    if (a.kv.llm_blocked) alerts.push(el("div", { class: "alert" }, el("b", {}, "LLMノード停止中: "), a.kv.llm_blocked));
+    if (a.kv.llm_pause_until && a.kv.llm_pause_until * 1000 > Date.now())
+      alerts.push(el("div", { class: "info" }, `利用上限のため、LLMノードは ${new Date(a.kv.llm_pause_until * 1000).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} まで待ちます`));
+    $("alerts").replaceChildren(...alerts);
+
+    const slots = [];
+    const slot = (cls, head, right, title, ...detail) => el("div", { class: "slot " + cls }, el("div", { class: "h" }, el("span", {}, head), el("span", {}, right)),
+      el("div", { class: "t" }, title), ...detail);
+    // CPU の枠
+    const fc = a.floodgate_client, fgMode = a.kv.mode === "floodgate";
+    const matches = a.jobs.filter((j) => j.kind === "match"), builds = a.jobs.filter((j) => j.kind === "build");
+    if (fgMode) {
+      const playing = fc && fc.status === "playing";
+      slots.push(slot("running", "CPU・Floodgateモード", `開始 ${since(a.kv.floodgate_started)}`,
+        playing ? `対局中: ☗${fc.black} 対 ☖${fc.white}` : "次の対局を待っています（毎時0分と30分に組まれます）",
+        playing ? el("div", { class: "d" }, `${fc.moves}手目まで${fc.eval ? `・評価値 ${fc.eval}` : ""}（${fc.since} 開始）`) : null,
+        fc && fc.total ? el("div", { class: "d" }, `このモードの通算: ${fc.total}`) : null,
+        el("div", { class: "d" }, `版: ${a.kv.floodgate_version || "?"}${a.kv.floodgate_login ? `（登録名 ${a.kv.floodgate_login}）` : ""}・2日ほどで検定モードに戻ります`)));
+    }
+    for (const m of matches) {
+      const p = a.matches.find((x) => x.engine1 === m.engine1 && x.engine2 === m.engine2);
+      slots.push(slot("running", "CPU・対局", dur(m.elapsed), `${m.engine1} 対 ${m.engine2}（${m.profile || ""}）`,
+        p ? el("div", { class: "d" }, `${p.done.toLocaleString()} / ${p.total.toLocaleString()}局・Elo ${p.elo >= 0 ? "+" : ""}${p.elo}`) : null,
+        p ? el("div", { class: "bar" }, el("i", { style: `width:${(p.done / p.total * 100).toFixed(1)}%` })) : null));
+    }
+    for (const b of builds) slots.push(slot("running", "CPU・ビルド", dur(b.elapsed), b.sanitize ? "検出ビルド" : "やねうら王のビルド"));
+    if (!fgMode && !matches.length && !builds.length)
+      slots.push(slot(a.kv.cpu_hold ? "stopped" : "", "CPU", "", a.kv.cpu_hold ? "保留中" : "空き"));
+    // LLM の枠
+    const llm = a.jobs.filter((j) => j.kind === "llm");
+    for (const j of llm) slots.push(slot("running", "LLM・Claude", dur(j.elapsed), `ノード ${j.node}`, el("div", { class: "d" }, `${j.model || ""}・権限 ${j.settings}`)));
+    if (!llm.length) slots.push(slot(a.kv.llm_blocked ? "stopped" : "", "LLM・Claude", "", a.kv.llm_blocked ? "停止中" : "空き",
+      el("div", { class: "d" }, `前回の調査 ${since(a.kv.research_last)}`)));
+    slots.push(slot("", "そのほか", "", "定期の仕事",
+      el("div", { class: "d" }, `物差し: ${a.kv.yardstick_last ? since(a.kv.yardstick_last) : "まだ"}（7日ごと）`),
+      el("div", { class: "d" }, `1日のまとめ: ${since(a.kv.digest_last)}`),
+      el("div", { class: "d" }, `グラフ本体の連続稼働: ${dur(a.graph_elapsed)}`)));
+    $("slots").replaceChildren(...slots);
+
+    $("log").replaceChildren(...(a.recent.length ? a.recent.map((l) => {
+      const m = l.match(/^(\d\d-\d\d \d\d:\d\d):\d\d (.*)$/);
+      return el("li", {}, el("span", { class: "tm" }, m ? m[1] : ""), el("span", { class: /失敗|止め|異常/.test(l) ? "ng" : "" }, m ? m[2] : l));
+    }) : [el("li", { class: "empty" }, "ログがありません")]));
+  }
+
+  function renderExps(a) {
+    if (!a.experiments.length) return $("exps").replaceChildren(el("div", { class: "empty" }, "進行中の実験はありません"));
+    const t = el("table", { class: "exps" }, el("tr", {}, ...["実験", "施策", "対象", "段階", "更新"].map((h) => el("th", {}, h))));
+    for (const e of a.experiments) {
+      const node = ROWS.flatMap((r) => r.nodes).find((n) => n.exp && n.exp.includes(e.node.replace(/_running$/, "")));
+      t.append(el("tr", {}, el("td", {}, e.id), el("td", {}, e.title || ""), el("td", {}, e.target || ""),
+        el("td", {}, (node ? node.name : e.node) + (e.node.endsWith("_running") ? "（実行中）" : "（待ち）")), el("td", {}, since(e.updated))));
+    }
+    $("exps").replaceChildren(t);
+  }
+
+  async function load() {
+    try {
+      const r = await fetch("api/activity", { cache: "no-store" });
+      const a = await r.json();
+      if (a.error) throw new Error(a.error);
+      renderGraph(a); renderSide(a); renderExps(a);
+      $("upd").textContent = `更新 ${new Date(a.now).toLocaleTimeString("ja-JP")}（15秒ごと）`;
+    } catch (e) {
+      $("upd").replaceChildren(el("span", { class: "err" }, "読み込みに失敗: " + e.message));
+    }
+  }
+  load();
+  setInterval(load, 15000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Tue, 10 Nov 2026 02:34:31 +0900
+Subject: [PATCH] =?UTF-8?q?e0014:=20=E9=9D=99=E7=9A=84=E8=A9=95=E4=BE=A1?=
+ =?UTF-8?q?=E3=81=A8beta=E3=81=AE=E5=B7=AE=E3=81=A7NMP=E3=81=AE=E5=89=8A?=
+ =?UTF-8?q?=E6=B8=9B=E9=87=8F=E3=82=92=E5=A2=97=E3=82=84=E3=81=99?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ source/engine/yaneuraou-engine/yaneuraou-search.cpp | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index f6fe999..ae27d1b 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,6 +44,14 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
++int spsa_nmp_eval_div = 300;
++TUNE(SetRange(120, 600), spsa_nmp_eval_div);
++int spsa_nmp_eval_cap = 3;
++TUNE(SetRange(0, 6), spsa_nmp_eval_cap);
++int spsa_nmp_beta_min = -3000;
++TUNE(SetRange(-6000, -1000), spsa_nmp_beta_min);
++int spsa_nmp_r_base = 7;
++TUNE(SetRange(4, 10), spsa_nmp_r_base);
+ constexpr int spsa_probcut_beta_margin = 224;
+ constexpr int spsa_probcut_beta_improving = 61;
+ 
+@@ -3253,6 +3261,7 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+         && ss->ply >= nmpMinPly
+         // 同じ手番側に連続してnull moveを適用しない
+         && !is_loss(beta)
++        && beta >= spsa_nmp_beta_min
+     )
+     {
+         ASSERT_LV3((ss - 1)->currentMove != Move::null());
+@@ -3260,7 +3269,8 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+         // Null move dynamic reduction based on depth
+         // (残り探索)深さと評価値に基づくnull moveの動的なreduction
+ 
+-        Depth R = 7 + depth / 3;
++        Depth R = spsa_nmp_r_base + depth / 3
++                + std::min(std::max(int(ss->staticEval - beta) / spsa_nmp_eval_div, 0), spsa_nmp_eval_cap);
+ 
+         ss->currentMove                   = Move::null();
+         ss->continuationHistory           = &continuationHistory[0][0][NO_PIECE][0];
+-- 
+2.43.0
+

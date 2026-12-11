@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Tue, 17 Nov 2026 05:43:57 +0900
+Subject: [PATCH] =?UTF-8?q?e0042:=20continuation=E8=A3=9C=E6=AD=A3?=
+ =?UTF-8?q?=E5=B1=A5=E6=AD=B4=E3=81=AB6=E6=89=8B=E5=89=8D=EF=BC=88ss-6?=
+ =?UTF-8?q?=EF=BC=89=E3=82=92=E8=BF=BD=E5=8A=A0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../yaneuraou-engine/yaneuraou-search.cpp     | 33 ++++++++++++++-----
+ 1 file changed, 25 insertions(+), 8 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 0729856..c2c3a39 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,6 +44,18 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
++int spsa_cntcv_w24 = 7982;
++TUNE(SetRange(4000, 12000), spsa_cntcv_w24);
++int spsa_cntcv_w6 = 6307;
++TUNE(SetRange(0, 12000), spsa_cntcv_w6);
++int spsa_cntcv_none = 63856;
++TUNE(SetRange(30000, 100000), spsa_cntcv_none);
++int spsa_cch_upd2 = 126;
++TUNE(SetRange(64, 192), spsa_cch_upd2);
++int spsa_cch_upd4 = 63;
++TUNE(SetRange(0, 128), spsa_cch_upd4);
++int spsa_cch_upd6 = 32;
++TUNE(SetRange(0, 96), spsa_cch_upd6);
+ constexpr int spsa_nmp_eval_div = 300;
+ constexpr int spsa_nmp_eval_cap = 3;
+ constexpr int spsa_nmp_beta_min = -3000;
+@@ -735,12 +747,16 @@ int correction_value(const YaneuraOuWorker& w, const Position& pos, const Stack*
+     const int   micv   = shared.minor_piece_correction_entry(pos).at(us).minor;
+     const int   wnpcv  = shared.nonpawn_correction_entry<WHITE>(pos).at(us).nonPawnWhite;
+     const int   bnpcv  = shared.nonpawn_correction_entry<BLACK>(pos).at(us).nonPawnBlack;
+-    const auto  cntcv =
+-      m.is_ok() ? (*(ss - 2)->continuationCorrectionHistory)[pos.piece_on(m.to_sq())][m.to_sq()]
+-                + (*(ss - 4)->continuationCorrectionHistory)[pos.piece_on(m.to_sq())][m.to_sq()]
+-                 : 8;
+-
+-    return 12153 * pcv + 8620 * micv + 12355 * (wnpcv + bnpcv) + 7982 * cntcv;
++    const int   cntcv =
++      m.is_ok()
++        ? spsa_cntcv_w24
++              * ((*(ss - 2)->continuationCorrectionHistory)[pos.piece_on(m.to_sq())][m.to_sq()]
++                 + (*(ss - 4)->continuationCorrectionHistory)[pos.piece_on(m.to_sq())][m.to_sq()])
++            + spsa_cntcv_w6
++                * (*(ss - 6)->continuationCorrectionHistory)[pos.piece_on(m.to_sq())][m.to_sq()]
++        : spsa_cntcv_none;
++
++    return 12153 * pcv + 8620 * micv + 12355 * (wnpcv + bnpcv) + cntcv;
+ }
+ 
+ // Add correctionHistory value to raw staticEval and guarantee evaluation
+@@ -771,8 +787,9 @@ void update_correction_history(const Position&          pos,
+     {
+         const Square to = m.to_sq();
+         const Piece  pc = pos.piece_on(to);
+-        (*(ss - 2)->continuationCorrectionHistory)[pc][to] << bonus * 126 / 128;
+-        (*(ss - 4)->continuationCorrectionHistory)[pc][to] << bonus * 63 / 128;
++        (*(ss - 2)->continuationCorrectionHistory)[pc][to] << bonus * spsa_cch_upd2 / 128;
++        (*(ss - 4)->continuationCorrectionHistory)[pc][to] << bonus * spsa_cch_upd4 / 128;
++        (*(ss - 6)->continuationCorrectionHistory)[pc][to] << bonus * spsa_cch_upd6 / 128;
+     }
+ }
+ 
+-- 
+2.43.0
+

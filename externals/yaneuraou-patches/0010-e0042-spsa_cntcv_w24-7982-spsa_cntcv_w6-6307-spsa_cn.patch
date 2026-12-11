@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Tue, 17 Nov 2026 08:40:20 +0900
+Subject: [PATCH] =?UTF-8?q?e0042:=20=E5=AE=9A=E6=95=B0=E3=82=92=E5=9B=BA?=
+ =?UTF-8?q?=E5=AE=9A=20{'spsa=5Fcntcv=5Fw24':=207982,=20'spsa=5Fcntcv=5Fw6?=
+ =?UTF-8?q?':=206307,=20'spsa=5Fcntcv=5Fnone':=2063856,=20'spsa=5Fcch=5Fup?=
+ =?UTF-8?q?d2':=20126,=20'spsa=5Fcch=5Fupd4':=2063,=20'spsa=5Fcch=5Fupd6':?=
+ =?UTF-8?q?=2032}?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../yaneuraou-engine/yaneuraou-search.cpp      | 18 ++++++------------
+ 1 file changed, 6 insertions(+), 12 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index c2c3a39..65092fc 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,18 +44,12 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
+-int spsa_cntcv_w24 = 7982;
+-TUNE(SetRange(4000, 12000), spsa_cntcv_w24);
+-int spsa_cntcv_w6 = 6307;
+-TUNE(SetRange(0, 12000), spsa_cntcv_w6);
+-int spsa_cntcv_none = 63856;
+-TUNE(SetRange(30000, 100000), spsa_cntcv_none);
+-int spsa_cch_upd2 = 126;
+-TUNE(SetRange(64, 192), spsa_cch_upd2);
+-int spsa_cch_upd4 = 63;
+-TUNE(SetRange(0, 128), spsa_cch_upd4);
+-int spsa_cch_upd6 = 32;
+-TUNE(SetRange(0, 96), spsa_cch_upd6);
++constexpr int spsa_cntcv_w24 = 7982;
++constexpr int spsa_cntcv_w6 = 6307;
++constexpr int spsa_cntcv_none = 63856;
++constexpr int spsa_cch_upd2 = 126;
++constexpr int spsa_cch_upd4 = 63;
++constexpr int spsa_cch_upd6 = 32;
+ constexpr int spsa_nmp_eval_div = 300;
+ constexpr int spsa_nmp_eval_cap = 3;
+ constexpr int spsa_nmp_beta_min = -3000;
+-- 
+2.43.0
+

@@ -1,0 +1,12 @@
+# bwrap（サンドボックス）に非特権ユーザー名前空間の作成を許す AppArmor プロファイル。
+# Ubuntu 24.04以降は既定で非特権ユーザー名前空間が制限されていて、systemd から起動した
+# 自動ループの中では bwrap がサンドボックスを作れない（"Failed RTM_NEWADDR" などで落ちる）。
+# 置き方は deploy/README.md を参照。
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bwrap>
+}

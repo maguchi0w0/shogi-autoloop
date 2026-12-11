@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Mon, 9 Nov 2026 10:50:07 +0900
+Subject: [PATCH] =?UTF-8?q?e0012:=20=E5=AE=9A=E6=95=B0=E3=82=92=E5=9B=BA?=
+ =?UTF-8?q?=E5=AE=9A=20{'spsa=5Fprobcut=5Fbeta=5Fmargin':=20224,=20'spsa?=
+ =?UTF-8?q?=5Fprobcut=5Fbeta=5Fimproving':=2061}?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ source/engine/yaneuraou-engine/yaneuraou-search.cpp | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 5609738..f6fe999 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,10 +44,8 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
+-int spsa_probcut_beta_margin = 224;
+-TUNE(SetRange(130, 448), spsa_probcut_beta_margin);
+-int spsa_probcut_beta_improving = 61;
+-TUNE(SetRange(0, 122), spsa_probcut_beta_improving);
++constexpr int spsa_probcut_beta_margin = 224;
++constexpr int spsa_probcut_beta_improving = 61;
+ 
+ 
+ // この構造体メンバーに対応するエンジンオプションを生やす
+-- 
+2.43.0
+

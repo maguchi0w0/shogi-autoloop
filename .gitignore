@@ -1,0 +1,34 @@
+# 秘密情報。絶対にコミットしない
+floodgate.json
+/config/discord_webhook.url
+
+# 外部リポジトリ（externals/README.md の手順で取得する）
+/YaneuraOu/
+/BulletOu/
+/YOSC/
+
+# 実行環境・生成物
+/.venv/
+/.venv-dl/
+/deps/
+/teachers/
+/matches/
+/games/
+/logs/
+/work/
+/loop_status.html
+/autoloop/state/
+/autoloop/STOP
+/autoloop/RESTART
+/autoloop/PROJECT_STOP
+/FLOODGATE_STOP
+__pycache__/
+*.pyc
+
+# 評価関数・定跡・実行ファイル（再配布が禁じられたものがあるので、絶対にコミットしない）
+/champion/
+/anchors/
+/assets/
+*.bin
+*.nnue
+*.onnx

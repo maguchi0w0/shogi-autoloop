@@ -1,0 +1,570 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 12:48:31 +0900
+Subject: [PATCH] =?UTF-8?q?e0045:=20=E6=8E=A2=E7=B4=A2=E5=AE=9A=E6=95=B0?=
+ =?UTF-8?q?=E3=82=92Stockfish=E6=9C=80=E6=96=B0=E3=81=B8=E4=B8=80=E6=8B=AC?=
+ =?UTF-8?q?=E5=90=8C=E6=9C=9F=E3=81=97=E3=81=9F=E7=89=88=E3=82=92=E6=AF=94?=
+ =?UTF-8?q?=E3=81=B9=E3=82=8B?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../yaneuraou-engine/yaneuraou-search.cpp     | 183 ++++++++++--------
+ 1 file changed, 100 insertions(+), 83 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 65092fc..8176077 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -44,6 +44,22 @@ using namespace Eval;  // Eval::PieceValue
+ // 📝 tune.pyとは、パラメーター自動調整フレームワークのスクリプトである。
+ //     https://github.com/yaneurao/YaneuraOu-ScriptCollection/tree/main/SPSA
+ //                            %%TUNE_DECLARATION%%
++int spsa_sync_ttpv_r = 3023;
++TUNE(SetRange(1500, 4500), spsa_sync_ttpv_r);
++int spsa_sync_cutnode_r = 4026;
++TUNE(SetRange(2000, 6000), spsa_sync_cutnode_r);
++int spsa_sync_lmr_base = 948;
++TUNE(SetRange(300, 1700), spsa_sync_lmr_base);
++int spsa_sync_quiet_fut = 119;
++TUNE(SetRange(40, 240), spsa_sync_quiet_fut);
++int spsa_sync_fut_improving = 2789;
++TUNE(SetRange(0, 5600), spsa_sync_fut_improving);
++int spsa_sync_quiet_see = 23;
++TUNE(SetRange(5, 50), spsa_sync_quiet_see);
++int spsa_sync_pawnhist_pos = 1104;
++TUNE(SetRange(300, 2200), spsa_sync_pawnhist_pos);
++int spsa_sync_singular_div = 63;
++TUNE(SetRange(30, 126), spsa_sync_singular_div);
+ constexpr int spsa_cntcv_w24 = 7982;
+ constexpr int spsa_cntcv_w6 = 6307;
+ constexpr int spsa_cntcv_none = 63856;
+@@ -750,7 +766,7 @@ int correction_value(const YaneuraOuWorker& w, const Position& pos, const Stack*
+                 * (*(ss - 6)->continuationCorrectionHistory)[pos.piece_on(m.to_sq())][m.to_sq()]
+         : spsa_cntcv_none;
+ 
+-    return 12153 * pcv + 8620 * micv + 12355 * (wnpcv + bnpcv) + cntcv;
++    return 13806 * pcv + 9512 * micv + 11615 * (wnpcv + bnpcv) + cntcv;
+ }
+ 
+ // Add correctionHistory value to raw staticEval and guarantee evaluation
+@@ -768,12 +784,12 @@ void update_correction_history(const Position&          pos,
+     const Move  m  = (ss - 1)->currentMove;
+     const Color us = pos.side_to_move();
+ 
+-    constexpr int nonPawnWeight = 187;
++    constexpr int nonPawnWeight = 186;
+ 
+     auto&         shared        = workerThread.sharedHistory;
+ 
+     shared.pawn_correction_entry(pos).at(us).pawn << bonus;
+-    shared.minor_piece_correction_entry(pos).at(us).minor << bonus * 153 / 128;
++    shared.minor_piece_correction_entry(pos).at(us).minor << bonus * 150 / 128;
+     shared.nonpawn_correction_entry<WHITE>(pos).at(us).nonPawnWhite << bonus * nonPawnWeight / 128;
+     shared.nonpawn_correction_entry<BLACK>(pos).at(us).nonPawnBlack << bonus * nonPawnWeight / 128;
+ 
+@@ -1554,7 +1570,7 @@ bool Search::YaneuraOuWorker::iterative_deepening() {
+     bool uciPvSent = false;
+ 
+     // 💡 lowPlyHistoryは、試合開始時に1回だけではなく、"go"の度に初期化したほうが強い。
+-    lowPlyHistory.fill(98);
++    lowPlyHistory.fill(102);
+ 
+     // Iterative deepening loop until requested to stop or the target depth is reached
+     // 要求があるか、または目標深度に達するまで反復深化ループを実行します
+@@ -2157,17 +2173,17 @@ void YaneuraOuWorker::clear() {
+ 
+ 	// TODO : あとで調整する。pawnHistory.fill(-1238@);も。
+ 	mainHistory.fill(mainHistoryDefault);
+-    captureHistory.fill(-678);
++    captureHistory.fill(-742);
+ 
+     // Each thread is responsible for clearing their part of shared history
+     sharedHistory.correctionHistory.clear_range(0, numaThreadIdx, numaTotal);
+-    sharedHistory.pawnHistory.clear_range(-1238, numaThreadIdx, numaTotal);
++    sharedHistory.pawnHistory.clear_range(-1338,numaThreadIdx, numaTotal);
+ 
+ 	ttMoveHistory = 0;
+ 
+     for (auto& to : continuationCorrectionHistory)
+         for (auto& h : to)
+-            h.fill(6);
++            h.fill(5);
+ 
+     //     ほとんどの履歴エントリがいずれにせよ後で負になるため、
+     //     開始値を「正しい」方向に少しシフトさせるため、負の数で埋めている。
+@@ -2179,11 +2195,11 @@ void YaneuraOuWorker::clear() {
+         for (StatsType c : {NoCaptures, Captures})
+             for (auto& to : continuationHistory[inCheck][c])
+                 for (auto& h : to)
+-                    h.fill(-523);
++                    h.fill(-586);
+ 
+ 	// reductions tableの初期化(これはWorkerごとが持つように変更された)
+     for (size_t i = 1; i < reductions.size(); ++i)
+-        reductions[i] = int(2763 / 128.0 * std::log(i));
++        reductions[i] = int(2872 / 128.0 * std::log(i));
+ 
+ 	// 📝 lowPlyHistoryの初期化は、対局ごとではなく、局面ごと("go"のごと)に変更された。
+ 
+@@ -2204,7 +2220,7 @@ Value YaneuraOuWorker::qsearch_pv(Position& pos, PVMoves& pv) {
+ 
+     nodes.store(0, std::memory_order_relaxed);
+     selDepth = 0;
+-    lowPlyHistory.fill(98);
++    lowPlyHistory.fill(102);
+     pv.clear();
+ 
+     // iterative_deepening()と同じ余白つきStack初期化。
+@@ -3143,11 +3159,11 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+ 
+     if (((ss - 1)->currentMove).is_ok() && !(ss - 1)->inCheck && !priorCapture)
+     {
+-        int evalDiff = std::clamp(-int((ss - 1)->staticEval + ss->staticEval), -214, 171) + 60;
+-        mainHistory[~us][((ss - 1)->currentMove).raw()] << evalDiff * 10;
++        int evalDiff = std::clamp(-int((ss - 1)->staticEval + ss->staticEval), -189, 194) + 60;
++        mainHistory[~us][((ss - 1)->currentMove).raw()] << evalDiff * 11;
+         if (!ttHit && type_of(pos.piece_on(prevSq)) != PAWN
+             && ((ss - 1)->currentMove).type_of() != PROMOTION)
+-            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << evalDiff * 12;
++            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << evalDiff * 13;
+     }
+ 
+     // Set up the improving flag, which is true if current static evaluation is
+@@ -3193,7 +3209,7 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+ 
+     if (priorReduction >= 3 && !opponentWorsening)
+         depth++;
+-    if (priorReduction >= 2 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > 173)
++    if (priorReduction >= 2 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > 166)
+         depth--;
+ 
+ 	// -----------------------
+@@ -3233,16 +3249,16 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+         // 💡 depth(残り探索深さ)に応じたfutility margin。
+ 
+ 		auto futility_margin = [&](Depth d) {
+-            Value futilityMult = 76 - 21 * !ss->ttHit;
++            Value futilityMult = 76 - 20 * !ss->ttHit;
+ 
+             return futilityMult * d                                //
+-                 - (2686 * improving + 362 * opponentWorsening) * futilityMult / 1024
+-                 + std::abs(correctionValue) / 180600;
++                 - (spsa_sync_fut_improving * improving + 335 * opponentWorsening) * futilityMult / 1024
++                 + std::abs(correctionValue) / 198435;
+         };
+ 
+         if (!ss->ttPv && depth < 15 && eval >= beta && eval - futility_margin(depth) >= beta
+             && (!ttData.move || ttCapture) && !is_loss(beta) && !is_win(eval))
+-            return (2 * beta + eval) / 3;
++            return (661 * beta + 363 * eval) / 1024;
+     }
+ 
+ 	// -----------------------
+@@ -3466,7 +3482,7 @@ moves_loop:  // When in check, search starts here
+     // Step 12. 小さなProbcutのアイデア
+     // -----------------------
+ 
+-    probCutBeta = beta + 416;
++    probCutBeta = beta + 428;
+     if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
+         && !is_decisive(beta) && is_valid(ttData.value) && !is_decisive(ttData.value))
+         return probCutBeta;
+@@ -3605,7 +3621,7 @@ moves_loop:  // When in check, search starts here
+         //   長い持ち時間制限では、より大きい値のほうが望ましい
+ 
+         if (ss->ttPv)
+-            r += 1013;
++            r += 929;
+ 
+         // -----------------------
+         // Step 14. Pruning at shallow depths
+@@ -3642,15 +3658,15 @@ moves_loop:  // When in check, search starts here
+                 // Futility pruning for captures
+                 // 駒を取る指し手に対するfutility枝刈り
+ 
+-                if (!givesCheck && lmrDepth < 7)
++                if (!givesCheck && lmrDepth < 8)
+                 {
+                     // 🤔 StockfishのPieceValue[]は、
+                     //     やねうら王ではCapturePieceValue[] + CapturePieceValue[capturedPiece]
+                     //       = CapturePieceValuePlusPromote()
+                     //     のほうがより正確な評価ではないか？
+ 
+-                    Value futilityValue = ss->staticEval + 218 + 223 * lmrDepth
+-                                        + PieceValue[capturedPiece] + 131 * captHist / 1024;
++                    Value futilityValue = ss->staticEval + 234 + 247 * lmrDepth
++                                        + PieceValue[capturedPiece] + 134 * captHist / 1024;
+ 
+ 
+                     if (futilityValue <= alpha)
+@@ -3662,7 +3678,7 @@ moves_loop:  // When in check, search starts here
+                 // 駒取りや王手に対するSEE（静的交換評価）に基づく枝刈り
+ 				// ステイルメイト（引き分け）を狙うために、最後の駒を犠牲にする手の枝刈りは避ける
+ 
+-                int margin = std::max(167 * depth + captHist * 34 / 1024, 0);
++                int margin = std::max(177 * depth + captHist * 34 / 1024, 0);
+ #if STOCKFISH
+ 				if ((alpha >= VALUE_DRAW || pos.non_pawn_material(us) != PieceValue[movedPiece])
+ #else
+@@ -3684,18 +3700,18 @@ moves_loop:  // When in check, search starts here
+                 // Continuation history based pruning
+                 // Continuation historyに基づいた枝刈り(historyの値が悪いものに関してはskip)
+ 
+-                if (history < -4097 * depth)
++                if (history < -4136 * depth)
+                     continue;
+ 
+-                history += 71 * mainHistory[us][move.raw()] / 32;
++                history += 69 * mainHistory[us][move.raw()] / 32;
+ 
+ 				// (*Scaler): Generally, lower divisors scales well
+ 				// 一般に、割る数（divisor）が小さいほどスケールしやすい。
+ 
+                 lmrDepth += history / 3220;
+ 
+-                Value futilityValue = ss->staticEval + 42 + 151 * !bestMove + 120 * lmrDepth
+-                                    + 86 * (ss->staticEval > alpha);
++                Value futilityValue = ss->staticEval + 42 + 151 * !bestMove + spsa_sync_quiet_fut * lmrDepth
++                                    + 90 * (ss->staticEval > alpha);
+ 
+                 // Futility pruning: parent node
+                 // (*Scaler): Generally, more frequent futility pruning
+@@ -3708,7 +3724,7 @@ moves_loop:  // When in check, search starts here
+                 // 🤔 パラメーター調整の係数を調整したほうが良いのかも知れないが、
+                 // 　  ここ、そんなに大きなEloを持っていないので、調整しても…。
+ 
+-                if (!ss->inCheck && lmrDepth < 13 && futilityValue <= alpha)
++                if (!ss->inCheck && lmrDepth < 12 && futilityValue <= alpha)
+                 {
+                     if (bestValue <= futilityValue && !is_decisive(bestValue) && !is_win(futilityValue))
+                         bestValue = futilityValue;
+@@ -3728,7 +3744,7 @@ moves_loop:  // When in check, search starts here
+                 // 負のSEEを持つ指し手を枝刈りする
+                 // 💡 lmrDepthの2乗に比例するのでこのパラメーターの影響はすごく大きい。
+ 
+-                if (!pos.see_ge(move, -25 * lmrDepth * lmrDepth))
++                if (!pos.see_ge(move, -spsa_sync_quiet_see * lmrDepth * lmrDepth))
+                     continue;
+             }
+         }
+@@ -3790,7 +3806,7 @@ moves_loop:  // When in check, search starts here
+ 
+             //  📍 このmargin値は評価関数の性質に合わせて調整されるべき。
+ 
+-            Value singularBeta  = ttData.value - (60 + 66 * (ss->ttPv && !PvNode)) * depth / 55;
++            Value singularBeta  = ttData.value - (59 + 66 * (ss->ttPv && !PvNode)) * depth / spsa_sync_singular_div;
+             Depth singularDepth = newDepth / 2;
+ 
+             // 💡 move(ttMove)の指し手を以下のsearch()での探索から除外。
+@@ -3808,11 +3824,11 @@ moves_loop:  // When in check, search starts here
+ 
+             if (value < singularBeta)
+             {
+-				int corrValAdj   = std::abs(correctionValue) / 210590;
+-                int doubleMargin = -4 + 212 * PvNode - 182 * !ttCapture - corrValAdj
+-                                 - 906 * ttMoveHistory / 116517 - (ss->ply > rootDepth) * 44;
+-                int tripleMargin = 73 + 320 * PvNode - 218 * !ttCapture + 92 * ss->ttPv - corrValAdj
+-                                 - (ss->ply > rootDepth) * 45;
++				int corrValAdj   = std::abs(correctionValue) / 198368;
++                int doubleMargin = -2 + 204 * PvNode - 152 * !ttCapture - corrValAdj
++                                 - 1175 * ttMoveHistory / 114178 - (ss->ply > rootDepth) * 38;
++                int tripleMargin = 70 + 279 * PvNode - 188 * !ttCapture + 81 * ss->ttPv - corrValAdj
++                                 - (ss->ply > rootDepth) * 43;
+ 
+                 // 📝 2重延長を制限して探索の組合せ爆発を回避する必要がある。
+ 
+@@ -3850,7 +3866,7 @@ moves_loop:  // When in check, search starts here
+ 
+             else if (value >= beta && !is_decisive(value))
+             {
+-                ttMoveHistory << std::max(-424 - 107 * depth, -3375);
++                ttMoveHistory << std::max(-421 - 110 * depth, -3375);
+                 return value;
+             }
+ 
+@@ -3881,7 +3897,7 @@ moves_loop:  // When in check, search starts here
+             // fail highすると思われない場合
+ 
+             else if (cutNode)
+-                extension = -2;
++                extension = -3;
+ 
+             /*
+ 			  ⚠  王手延長に関して、Stockfishのコード、ここに持ってくる時には気をつけること！
+@@ -3911,17 +3927,17 @@ moves_loop:  // When in check, search starts here
+         // Pv Nodesに対してreductionを減らす(*Scaler)
+ 
+ 		if (ss->ttPv)
+-            r -= 2819 + PvNode * 973 + (ttData.value > alpha) * 905
+-               + (ttData.depth >= depth) * (935 + cutNode * 959);
++            r -= spsa_sync_ttpv_r + PvNode * 1004 + (ttData.value > alpha) * 885
++               + (ttData.depth >= depth) * (816 + cutNode * 940);
+ 
+         // These reduction adjustments have no proven non-linear scaling
+         // これらの減少量調整には、非線形スケーリングの有効性が証明されていません
+ 
+-        r += 691;  // Base reduction offset to compensate for other tweaks
++        r += 697;  // Base reduction offset to compensate for other tweaks
+                    // 他の調整を補正するための基準リダクションオフセット
+ 
+         r -= moveCount * 65;
+-        r -= std::abs(correctionValue) / 25600;
++        r -= std::abs(correctionValue) / 26310;
+ 
+         // Increase reduction for cut nodes
+         // カットノードのreductionを増やす
+@@ -3935,44 +3951,45 @@ moves_loop:  // When in check, search starts here
+ 		*/
+ 
+         if (cutNode)
+-            r += 3611 + 985 * !ttData.move;
++            r += spsa_sync_cutnode_r + 933 * !ttData.move;
+ 
+         // Increase reduction if ttMove is a capture
+         // ttMove が捕獲する指し手なら、reductionを増やす
+ 
+         if (ttCapture)
+-            r += 1054;
++            r += 1079;
+ 
+         // Increase reduction if next ply has a lot of fail high
+         // 次の手でfail highが多い場合、reductionを増やす
+ 
+         if ((ss + 1)->cutoffCnt > 1)
+-            r += 251 + 1124 * ((ss + 1)->cutoffCnt > 2) + 1042 * allNode;
++            r += 264 + 1095 * ((ss + 1)->cutoffCnt > 2) + 1138 * allNode;
+ 
+         // For first picked move (ttMove) reduce reduction
+         // 最初に選ばれた指し手（ttMove）ではreductionを減らす
+ 
+         if (move == ttData.move)
+-            r -= 2239;
++            r -= 2179;
+ 
+         if (capture)
+-            ss->statScore = 863 * int(PieceValue[pos.captured_piece()]) / 128
++            ss->statScore = 873 * int(PieceValue[pos.captured_piece()]) / 128
+                           + captureHistory[movedPiece][move.to_sq()][type_of(pos.captured_piece())];
+         else
+             // 📊【計測資料 11.】statScoreの計算でcontHist[3]も調べるかどうか。
+             // 🤔 contHist[5]も/2とかで入れたほうが良いのでは…。誤差か…？
+-            ss->statScore = 2 * mainHistory[us][move.raw()]
+-                          + (*contHist[0])[movedPiece][move.to_sq()]
+-                          + (*contHist[1])[movedPiece][move.to_sq()];
++            ss->statScore = (2252 * mainHistory[us][move.raw()]
++                             + 1126 * (*contHist[0])[movedPiece][move.to_sq()]
++                             + 1093 * (*contHist[1])[movedPiece][move.to_sq()])
++                          / 1024;
+ 
+         // Decrease/increase reduction for moves with a good/bad history
+         // 良い/悪い履歴を持つ手に対して、reductionを減らす/増やす
+ 
+-        r -= ss->statScore * 428 / 4096;
++        r -= ss->statScore * 439 / 4096;
+ 
+         // Scale up reductions for expected ALL nodes
+         if (allNode)
+-            r += r * 273 / (256 * depth + 260);
++            r += r * 276 / (256 * depth + 268);
+ 
+ 		// -----------------------
+         // Step 17. Late moves reduction / extension (LMR)
+@@ -4028,8 +4045,8 @@ moves_loop:  // When in check, search starts here
+                 // LMRの結果に基づいて完全な探索深さを調整します -
+                 // 結果が十分に良ければ深く探索し、十分に悪ければ浅く探索します。
+ 
+-                const bool doDeeperSearch    = d < newDepth && value > bestValue + 48;
+-                const bool doShallowerSearch = value < bestValue + 9;
++                const bool doDeeperSearch    = d < newDepth && value > bestValue + 53;
++                const bool doShallowerSearch = value < bestValue + 8;
+ 
+                 newDepth += doDeeperSearch - doShallowerSearch;
+ 
+@@ -4054,13 +4071,13 @@ moves_loop:  // When in check, search starts here
+             // ttMoveが存在しない場合、削減を増やします。
+ 
+             if (!ttData.move)
+-                r += 1057;
++                r += 1127;
+ 
+             // Note that if expected reduction is high, we reduce search depth here
+             // 期待される削減が大きい場合、ここで探索深さを1減らすことに注意してください。
+ 
+ 			value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha,
+-                                   newDepth - (r > 4628) - (r > 5772 && newDepth > 2), !cutNode);
++                                   newDepth - (r > 5234) - (r > 5487 &&newDepth > 2), !cutNode);
+ 		}
+ 
+         // For PV nodes only, do a full PV search on the first move or after a fail high,
+@@ -4259,8 +4276,8 @@ moves_loop:  // When in check, search starts here
+                 // Reduce other moves if we have found at least one score improvement
+                 // 少なくとも1つのスコアの改善が見られた場合、他の手(の探索深さ)を削減します。
+ 
+-                if (depth > 2 && depth < 14 && !is_decisive(value))
+-                    depth -= 2;
++                if (depth > 3 && depth < 12 && !is_decisive(value))
++                    depth -= 3;
+ 
+ 				ASSERT_LV3(depth > 0);
+                 alpha = value;  // Update alpha! Always alpha < beta
+@@ -4339,7 +4356,7 @@ moves_loop:  // When in check, search starts here
+         update_all_stats(pos, ss, *this, bestMove, prevSq, quietsSearched, capturesSearched, depth,
+                          ttData.move);
+         if (!PvNode)
+-            ttMoveHistory << (bestMove == ttData.move ? 805 : -787);
++            ttMoveHistory << (bestMove == ttData.move ? 918 : -747);
+     }
+ 
+     // Bonus for prior quiet countermove that caused the fail low
+@@ -4353,25 +4370,25 @@ moves_loop:  // When in check, search starts here
+ 	*/
+     else if (!priorCapture && prevSq != SQ_NONE)
+     {
+-        int bonusScale = -232;
+-        bonusScale -= (ss - 1)->statScore / 108;
+-        bonusScale += std::min(59 * depth, 454);
+-        bonusScale += 169 * ((ss - 1)->moveCount > 8);
+-        bonusScale += 145 * (!ss->inCheck && bestValue <= ss->staticEval - 110);
+-        bonusScale += 154 * (!(ss - 1)->inCheck && bestValue <= -(ss - 1)->staticEval - 73);
++        int bonusScale = -241;
++        bonusScale -= (ss - 1)->statScore / 98;
++        bonusScale += std::min(59 * depth, 420);
++        bonusScale += 186 * ((ss - 1)->moveCount > 9);
++        bonusScale += 142 * (!ss->inCheck && bestValue <= ss->staticEval - 106);
++        bonusScale += 159 * (!(ss - 1)->inCheck && bestValue <= -(ss - 1)->staticEval - 68);
+ 
+         bonusScale = std::max(bonusScale, 0);
+ 
+-        const int scaledBonus = std::min(135 * depth - 80, 1400) * bonusScale;
++        const int scaledBonus = std::min(150 * depth - 85, 1337) * bonusScale;
+ 
+         update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq,
+                                       scaledBonus * 221 / 16384);
+ 
+-        mainHistory[~us][((ss - 1)->currentMove).raw()] << scaledBonus * 235 / 32768;
++        mainHistory[~us][((ss - 1)->currentMove).raw()] << scaledBonus * 215 / 32768;
+ 
+ 		// TODO : これで合ってるか？あとで検証する。
+         if (type_of(pos.piece_on(prevSq)) != PAWN && ((ss - 1)->currentMove).type_of() != PROMOTION)
+-            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << scaledBonus * 290 / 8192;
++            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << scaledBonus * 324 / 8192;
+     }
+ 
+     // Bonus for prior capture countermove that caused the fail low
+@@ -4381,7 +4398,7 @@ moves_loop:  // When in check, search starts here
+     {
+         Piece capturedPiece = pos.captured_piece();
+         assert(capturedPiece != NO_PIECE);
+-        captureHistory[pos.piece_on(prevSq)][prevSq][type_of(capturedPiece)] << 1018;
++        captureHistory[pos.piece_on(prevSq)][prevSq][type_of(capturedPiece)] << 892;
+     }
+ 
+     // ⚠ 将棋ではtable probeを使っていないので、maxValueは使わない。
+@@ -4445,10 +4462,10 @@ moves_loop:  // When in check, search starts here
+         && (bestValue > ss->staticEval) == bool(bestMove))
+     {
+         auto bonus =
+-          std::clamp(int(bestValue - ss->staticEval) * depth * (bestMove ? 12 : 17) / 128,
++          std::clamp(int(bestValue - ss->staticEval) * depth * (bestMove ? 12 : 18) / 128,
+                      -CORRECTION_HISTORY_LIMIT / 4, CORRECTION_HISTORY_LIMIT / 4);
+ 
+-        update_correction_history(pos, ss, *this, 1069 * bonus / 1024);
++        update_correction_history(pos, ss, *this, 1061 * bonus / 1024);
+     }
+ 
+ 	// 👉 qsearch()内の末尾にあるassertの文の説明を読むこと。
+@@ -4868,7 +4885,7 @@ Value Search::YaneuraOuWorker::qsearch(Position& pos, Stack* ss, Value alpha, Va
+         // 💡 futilityの基準となる値をbestValueにmargin値を加算したものとして、
+         //     これを下回るようであれば枝刈りする。
+ 
+-        futilityBase = ss->staticEval + 328;
++        futilityBase = ss->staticEval + 306;
+ 
+     }
+ 
+@@ -5020,7 +5037,7 @@ Value Search::YaneuraOuWorker::qsearch(Position& pos, Stack* ss, Value alpha, Va
+ 					 captureの時の歩損は、歩で取る、同角、同角みたいな局面なのでそこにはあまり意味なさげ。
+ 			*/
+ 
+-            if (!pos.see_ge(move, -73))
++            if (!pos.see_ge(move, -74))
+                 continue;
+         }
+ 
+@@ -5181,7 +5198,7 @@ Value Search::YaneuraOuWorker::qsearch(Position& pos, Stack* ss, Value alpha, Va
+ // LMRのreductionの値を計算する。
+ int Search::YaneuraOuWorker::reduction(bool i, Depth d, int mn, int delta) const {
+     int reductionScale = reductions[d] * reductions[mn];
+-    return reductionScale - delta * 585 / rootDelta + !i * reductionScale * 206 / 512 + 1133;
++    return reductionScale - delta * 585 / rootDelta + !i * reductionScale * 197 / 512 + spsa_sync_lmr_base;
+ }
+ 
+ // 📝 やねうら王では、下記のelapsed(), elapsed_time()は用いない。
+@@ -5340,8 +5357,8 @@ void update_all_stats(const Position&          pos,
+     PieceType              capturedPiece;
+ 
+     int bonus =
+-      std::min(128 * depth - 77, 1529) + 353 * (bestMove == ttMove) + (ss - 1)->statScore / 32;
+-    int malus = std::min(882 * depth - 204, 2122);
++      std::min(133 * depth - 81, 1487) + 364 * (bestMove == ttMove) + (ss - 1)->statScore / 28;
++    int malus = std::min(968 * depth - 235, 2244);
+ 
+     /*
+ 		📓 Stockfish 14ではcapture_or_promotion()からcapture()に変更された。[2022/3/23]
+@@ -5350,15 +5367,15 @@ void update_all_stats(const Position&          pos,
+ 
+     if (!pos.capture_stage(bestMove))
+     {
+-        update_quiet_histories(pos, ss, workerThread, bestMove, bonus * 806 / 1024);
++        update_quiet_histories(pos, ss, workerThread, bestMove, bonus * 899 / 1024);
+ 
+-        int actualMalus = malus * 1113 / 1024;
++        int actualMalus = malus * 1159 / 1024;
+         // Decrease stats for all non-best quiet moves
+         // 最善でないquietの指し手すべての統計を減少させる
+ 
+         for (Move move : quietsSearched)
+         {
+-            actualMalus = actualMalus * 977 / 1024;
++            actualMalus = actualMalus * 921 / 1024;
+             update_quiet_histories(pos, ss, workerThread, move, -actualMalus);
+         }
+     }
+@@ -5368,7 +5385,7 @@ void update_all_stats(const Position&          pos,
+         // 最善手が捕獲する指し手だった場合、その統計を増加させる
+ 
+         capturedPiece = type_of(pos.piece_on(bestMove.to_sq()));
+-        captureHistory[movedPiece][bestMove.to_sq()][capturedPiece] << bonus * 1286 / 1024;
++        captureHistory[movedPiece][bestMove.to_sq()][capturedPiece] << bonus * 1427 / 1024;
+     }
+ 
+     // Extra penalty for a quiet early move that was not a TT move in
+@@ -5397,7 +5414,7 @@ void update_all_stats(const Position&          pos,
+ 
+         movedPiece    = pos.moved_piece(move);
+         capturedPiece = type_of(pos.piece_on(move.to_sq()));
+-        captureHistory[movedPiece][move.to_sq()][capturedPiece] << -malus * 1559 / 1024;
++        captureHistory[movedPiece][move.to_sq()][capturedPiece] << -malus * 1489 / 1024;
+     }
+ }
+ 
+@@ -5447,12 +5464,12 @@ void update_quiet_histories(
+ 														// 重複した処理を防ぐためにチューニングされていない
+ 
+     if (ss->ply < LOW_PLY_HISTORY_SIZE)
+-        workerThread.lowPlyHistory[ss->ply][move.raw()] << bonus * 761 / 1024;
++        workerThread.lowPlyHistory[ss->ply][move.raw()] << bonus * 712 / 1024;
+ 
+     update_continuation_histories(ss, pos.moved_piece(move), move.to_sq(), bonus * 955 / 1024);
+ 
+ 	workerThread.sharedHistory.pawn_entry(pos)[pos.moved_piece(move)][move.to_sq()]
+-      << bonus * (bonus > 0 ? 850 : 550) / 1024;
++      << bonus * (bonus > 0 ? spsa_sync_pawnhist_pos : 459) / 1024;
+ }
+ 
+ } // namespace
+-- 
+2.43.0
+

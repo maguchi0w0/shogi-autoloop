@@ -1,0 +1,16 @@
+[Unit]
+Description=将棋AI 状況ページ（読み取り専用、同じネットワーク内だけ）
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__SHOGI_ROOT__
+Environment=PYTHONUNBUFFERED=1
+ExecStart=__SHOGI_ROOT__/.venv/bin/python __SHOGI_ROOT__/autoloop/web.py --port 8765
+Restart=always
+RestartSec=30
+StandardOutput=append:__SHOGI_ROOT__/logs/autoloop/web.log
+StandardError=append:__SHOGI_ROOT__/logs/autoloop/web.log
+
+[Install]
+WantedBy=default.target

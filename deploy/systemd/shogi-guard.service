@@ -1,0 +1,17 @@
+[Unit]
+Description=将棋AI 自動強化ループの監督役（守る側のファイルの照合と生存確認）
+
+[Service]
+Type=simple
+WorkingDirectory=__SHOGI_ROOT__
+Environment=PYTHONUNBUFFERED=1
+ExecStart=__SHOGI_ROOT__/.venv/bin/python __SHOGI_ROOT__/guard/supervisor.py
+Restart=on-failure
+RestartSec=60
+# 照合で違いを見つけて止めたとき（終了コード2）は再起動しない
+RestartPreventExitStatus=2
+StandardOutput=append:__SHOGI_ROOT__/logs/autoloop/guard.log
+StandardError=append:__SHOGI_ROOT__/logs/autoloop/guard.log
+
+[Install]
+WantedBy=default.target

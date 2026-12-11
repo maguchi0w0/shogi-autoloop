@@ -1,0 +1,70 @@
+{
+  "_説明": "tools/match.py --profile <名前> で使う対局条件。コマンドラインで指定した値がこちらより優先される。数値は2026-11-03の設計レビューを受けたもの（PLAN.md Phase 7）",
+
+  "stc": {
+    "_用途": "5 短時間SPRT、物差し、ガントレット（過去のチャンピオン）。1スレッド・秒読み0.1秒で数を稼ぐ。1局1コアに固定して20局同時",
+    "byoyomi": 100,
+    "concurrency": 20,
+    "options": {"Threads": "1", "USI_Hash": "256"},
+    "sprt": "0,5,0.05,0.05",
+    "sprt_screen": "-3,7,0.05,0.05",
+    "sprt_min_games": 200,
+    "games": 50000
+  },
+
+  "mtc": {
+    "_用途": "時間・並列の経路の検定。本番相当より局数を稼げる中間条件。Floodgate(300秒+10秒)の1/20・2スレッド×8局",
+    "tc": "15+0.5",
+    "clock": "exact",
+    "concurrency": 8,
+    "options": {
+      "Threads": "2", "USI_Hash": "512",
+      "NetworkDelay": "6", "NetworkDelay2": "56", "MinimumThinkingTime": "100"
+    },
+    "sprt": "0,10,0.05,0.05",
+    "sprt_min_games": 200,
+    "games": 10000
+  },
+
+  "fg": {
+    "_用途": "5f 本番寄りの検定（2026-11-11 追加）。定跡・設定のように、初期局面から本番に近い持ち時間で指さないと効果が出ない案を、候補 対 チャンピオンで測る。持ち時間・スレッド・時間の余裕は ltc_prod と同じ（Floodgateの1/10）。開始は初期局面と2手進めた局面（Floodgateは必ず初期局面から始まるので半分は初期局面）。大きい効果を速く通すための検定で、+20 でも合格は半分ほど（判定は guard/judge.py の fg_result）",
+    "tc": "30+1",
+    "clock": "exact",
+    "concurrency": 4,
+    "positions": "positions/start_sfens_opening.txt",
+    "options": {
+      "Threads": "4", "USI_Hash": "1024",
+      "NetworkDelay": "12", "NetworkDelay2": "350", "MinimumThinkingTime": "200"
+    },
+    "sprt": "0,30,0.05,0.05",
+    "sprt_min_games": 100,
+    "games": 1200
+  },
+
+  "ltc_prod": {
+    "_用途": "6 本番相当の安全弁。Floodgateを1/10に縮め、4スレッドで指す。固定900局で、合格は推定Elo>=-10、反則・異常0、候補の時間切れ3局未満（時間切れは1敗としてEloに含む。判定は guard 側）",
+    "tc": "30+1",
+    "clock": "exact",
+    "concurrency": 4,
+    "options": {
+      "Threads": "4", "USI_Hash": "1024",
+      "NetworkDelay": "12", "NetworkDelay2": "350", "MinimumThinkingTime": "200"
+    },
+    "_時間の余裕": "本番の NetworkDelay=120 / NetworkDelay2=1120 / MinimumThinkingTime=2000 を持ち時間と同じく1/10にした。0だとエンジンが残り時間を使い切り、パイプの遅れ数ミリ秒で時間切れになる。NetworkDelay2 は、OS由来の遅れが持ち時間と一緒に縮まないので350にした（小コアで実測した約330msの遅れでも切れない値、2026-11-06）",
+    "games": 900
+  },
+
+  "prod_check": {
+    "_用途": "6b 本番条件の確認対局。Floodgateと同じ持ち時間・スレッド数・通信遅延の設定・秒単位の時計で少数局。統計の判定ではなく、時間切れ・反則・クラッシュがないことを確かめる",
+    "tc": "300+10",
+    "clock": "csa",
+    "concurrency": 1,
+    "pin": "none",
+    "options": {
+      "Threads": "18", "USI_Hash": "8192",
+      "NetworkDelay": "120", "NetworkDelay2": "1120",
+      "MinimumThinkingTime": "2000", "RoundUpToFullSecond": "true"
+    },
+    "games": 6
+  }
+}

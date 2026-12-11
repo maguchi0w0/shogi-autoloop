@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maguchi0w0 <244739014+maguchi0w0@users.noreply.github.com>
+Date: Fri, 6 Nov 2026 15:49:10 +0900
+Subject: [PATCH] =?UTF-8?q?=E8=A6=AA=E3=83=8E=E3=83=BC=E3=83=89=E3=81=AEnu?=
+ =?UTF-8?q?ll=20move=E6=88=90=E5=8A=9F=E5=9B=9E=E6=95=B0=E3=81=A7NMP?=
+ =?UTF-8?q?=E6=9D=A1=E4=BB=B6=E3=82=92=E7=B7=A9=E3=82=81=E3=82=8B=EF=BC=88?=
+ =?UTF-8?q?e0005=E3=80=81champion=20v2=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+自動ループの不具合で取り込まれていなかった変更を、残っていた差分から戻す。
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../yaneuraou-engine/yaneuraou-search.cpp       | 17 ++++++++++++++++-
+ .../engine/yaneuraou-engine/yaneuraou-search.h  |  4 ++++
+ 2 files changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index ac0c3d5..e89dd4c 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -2553,6 +2553,7 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+     (ss - 1)->reduction = 0;
+     ss->statScore       = 0;
+     (ss + 2)->cutoffCnt = 0;
++    (ss + 1)->priorNMPFailHigh = 0;
+ 
+ 	// -----------------------
+     // Step 4. Transposition table lookup.
+@@ -3232,8 +3233,16 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+     // Step 9. 検証探索を伴うnull move探索
+     // -----------------------
+ 
++    // 兄弟nodeでのnull move枝刈りの成功回数に応じて、null moveを試す条件を緩める(係数と上限は試験用の仮の値)
++    // 💡 後方のmoves_loopへのgotoがこの宣言を飛び越えるので、自動変数にはできない(staticにする)。
++    static constexpr int NmpPriorFailHighBonus = 30;
++    static constexpr int NmpPriorFailHighCap   = 4;
++
+     //  🖊 evalがbetaを超えているので1手パスしてもbetaは超えそう。だからnull moveを試す
+-    if (cutNode && ss->staticEval >= beta - 16 * depth - 53 * improving + 378 && !excludedMove
++    if (cutNode
++        && ss->staticEval + NmpPriorFailHighBonus * std::min(ss->priorNMPFailHigh, NmpPriorFailHighCap)
++             >= beta - 16 * depth - 53 * improving + 378
++        && !excludedMove
+ #if STOCKFISH
+         && pos.non_pawn_material(us)
+     // 💡 盤上にpawn以外の駒がある ≒ pawnだけの終盤ではない。
+@@ -3276,7 +3285,10 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+             // これをもう少しちゃんと検証しなおす。
+ 
+             if (nmpMinPly || depth < 16)
++            {
++                ++ss->priorNMPFailHigh;
+                 return nullValue;
++            }
+ 
+             ASSERT_LV3(!nmpMinPly);  // Recursive verification is not allowed
+                                      // 再帰的な検証は認めていない。
+@@ -3297,7 +3309,10 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+             nmpMinPly = 0;
+ 
+             if (v >= beta)
++            {
++                ++ss->priorNMPFailHigh;
+                 return nullValue;
++            }
+         }
+     }
+ 
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.h b/source/engine/yaneuraou-engine/yaneuraou-search.h
+index 6cd229d..db658df 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.h
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.h
+@@ -304,6 +304,10 @@ struct Stack {
+ 
+     // このnodeでのreductionの量
+     int reduction;
++
++    // 同じ親の下で先に調べた兄弟node(同じply)でのnull move枝刈りの成功回数。
++    // 親nodeの探索開始時に0にリセットされ、兄弟node間で累積する。
++    int priorNMPFailHigh;
+ };
+ 
+ 
+-- 
+2.43.0
+

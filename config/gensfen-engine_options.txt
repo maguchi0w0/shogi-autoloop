@@ -1,0 +1,10 @@
+Threads 1
+USI_Hash 256
+USI_Ponder false
+BookFile no_book
+USI_OwnBook false
+FV_SCALE 24
+MaxMovesToDraw 0
+PvInterval 10000000
+ResignValue 99999
+EnteringKingRule CSARule27
