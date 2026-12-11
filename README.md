@@ -16,7 +16,7 @@
 2つのループが同時に動きます。
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph outer[案を集めるループ]
     R[Web調査<br>LLM] --> X[案の整理<br>LLM]
     S[自主発案<br>LLM] --> X
