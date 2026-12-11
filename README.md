@@ -1,53 +1,71 @@
-# 将棋AI 自動強化ループ
+# shogi-autoloop
 
-将棋エンジン「[やねうら王](https://github.com/yaneurao/YaneuraOu)」を、生成AI（Claude Code）と Python のグラフで約1か月改良し続けたときのソースコードです。
+生成AI（Claude Code）に将棋エンジンの改良案を探させ、実装させ、対局で強くなったものだけを採用する。これを自動で繰り返すプログラムです。
 
-進行役は Python です。LLM は「調べる・設計する・実装する」ノードとして `claude -p` で呼ばれ、決まった形の JSON を返します。次にどこへ進むかと、改良を採用するかどうかは、Python が対局の統計（SPRT）を見て決めます。
+改良の対象は、オープンソースの将棋エンジン「[やねうら王](https://github.com/yaneurao/YaneuraOu)」です。
 
+## 特徴
+
+- **進行役は Python です。** LLM は「調べる」「設計する」「実装する」などの決まった仕事だけを受け持ち、結果を JSON で返します。次に何をするかは Python が決めます
+- **採用するかどうかは対局で決めます。** いまの最新版と数百〜数万局を指し、統計検定（SPRT）に通った変更だけを取り込みます。LLM の「強くなったはず」という意見では採用しません
+- **LLM にできることを絞っています。** Web を見るノードは手元のファイルを読めず、コードを書くノードはコマンドを実行できません。書かれたコードは、ネットワークのないサンドボックスの中でビルドして対局させます
+- **途中で止まっても続きから再開します。** 状態はすべて SQLite に保存します
+
+## 仕組み
+
+2つのループが同時に動きます。
+
+```mermaid
+flowchart LR
+  subgraph outer[案を集めるループ]
+    R[Web調査<br>LLM] --> X[案の整理<br>LLM]
+    S[自主発案<br>LLM] --> X
+    X --> L[(案の台帳<br>Python)]
+  end
+  subgraph inner[1件ずつ試すループ]
+    P[選ぶ<br>Python] --> D[設計<br>LLM]
+    D --> I[実装<br>LLM]
+    I --> B[検査・ビルド<br>Python]
+    B -->|失敗| I
+    B --> T[対局で検定<br>Python]
+    T -->|合格| V[長い持ち時間で確認<br>Python]
+    V -->|合格| A[採用<br>Python]
+    T -->|不合格| K[記録<br>LLM]
+    V -->|不合格| K
+    A --> K
+  end
+  L --> P
 ```
-【外側ループ】 Web調査・自主発案・人のメモ ─▶ 抽出 ─▶ 台帳（優先順位）
-                   (LLM)                    (LLM)     (Python)
-                                                         │
-【内側ループ】 選ぶ ─▶ 設計 ─▶ 実装 ─▶ 検査・ビルド ─▶ SPRT ─▶ 念押し ─▶ 採用 ─▶ 記録
-             (Python)  (LLM)   (LLM)     (Python)    (Python) (Python) (Python)  (LLM)
-```
 
-## 中身
+改良がたまると、コンピュータ将棋の対局サーバー [Floodgate](http://wdoor.c.u-tokyo.ac.jp/shogi/) に参加して、ほかのソフトとの対局で強さを確かめることもできます。
 
-| 場所 | 役割 |
+## 約1か月動かした結果
+
+ARM の小型 PC（NVIDIA GB10）1台で動かしました。
+
+| 項目 | 結果 |
 |---|---|
-| `autoloop/` | グラフ本体（`graph.py`）、台帳（SQLite）、LLM への指示文（`prompts/`）、状況ページ |
-| `guard/` | 守る側。`claude` の起動ラッパー、サンドボックス、差分検査、採用の判定、監督役 |
-| `tools/` | 自動対局（`match.py`）、定数の自動調整（`spsa.py`）、Floodgate のクライアント、ビルドなど |
-| `config/` | 対局条件と、LLM ノードごとの権限（`claude/node-*.json`） |
-| `externals/` | やねうら王などに加えた改造のパッチ |
-| `deploy/` | systemd で常駐させる設定 |
-| `PLAN.md` | 設計と決定の記録。Claude に読ませる設計書を兼ねる |
+| 実験 | 93件（採用10件、棄却52件、設計の段階で見送り25件、その他6件） |
+| 強さの変化 | 開始時の版と比べて +238 Elo（100局で約80勝にあたる差）。このうち +124 は、人が評価関数を差し替えた分 |
+| Floodgate の順位 | 最高5位（106ソフト中）。最後の版は14位（104ソフト中） |
 
-## 含めていないもの
+強さの変化は、最後から2番目の版を、短い持ち時間で開始時の版と2万局対局させて測った値です。土台のやねうら王、評価関数、定跡は、ほかの作者の方の成果です。
 
-次のものは、再配布できない、または秘密なので入っていません。各自で用意してください。
+## 動かすのに必要なもの
 
-- **評価関数**: 下の手順で配布元から取得します。NAGISA_V3 / V4 は再配布が禁じられています。変換や追加学習をした結果も公開しないでください
-- **定跡、dlshogi の学習済みモデル**: それぞれの配布元の条件に従ってください
-- **やねうら王・BulletOu・YOSC の本体**: 公式リポジトリから取得し、パッチを当てます
-- **Floodgate のパスワード（trip）、Discord の Webhook の URL**
-- 実験の台帳、棋譜、実行ファイル
+- Linux と Python 3.12
+- `g++`、`make`、`git`、`python3-dev`、`bubblewrap`、7z を展開できるソフト
+- [Claude Code](https://code.claude.com/docs) の CLI と、Claude のサブスクリプション（API キーでの認証では、意図しない課金を避けるため動きません）
+- できれば20コア程度の CPU。対局を並べて数をこなすので、コアが少ないほど1件の検定に時間がかかります
 
-## 必要なもの
+> [!NOTE]
+> 動作を確かめたのは ARM の Linux 1台だけです。x86 の CPU でも動くように CPU の種類を指定できますが、未確認です。
 
-- Linux。開発に使ったのは NVIDIA GB10（ARM 20コア、メモリ121GB、Ubuntu）の1台だけで、**ほかの環境での動作は確かめていません**
-- Python 3.12、g++、make、git、bubblewrap（`bwrap`）、7z を展開できる道具
-- Claude Code の CLI。`claude.ai` のサブスクリプションでログインしておきます（API キーでの認証だと、課金を避けるために止まる作りです）
-- GPU は、評価関数の追加学習と、ふかうら王との対局を使うときだけ必要です
+## 試す
 
-対局条件（`config/match_profiles.json`）は20コアの前提です。コア数が違うときは `concurrency` と `Threads` を変えてください。
+手順を Claude Code に任せることもできます。clone したフォルダで Claude Code を開き、「README の手順を、確かめながら1つずつ進めて」と頼んでください。
 
-## 再現手順
-
-Claude Code でこのフォルダを開き、「README の再現手順を、確かめながら1つずつ進めて」と頼んでも進められます。
-
-### 1. 取得と Python の環境
+### 1. 準備
 
 ```bash
 git clone https://github.com/maguchi0w0/shogi-autoloop.git
@@ -57,11 +75,9 @@ python3 -m venv .venv
 .venv/bin/python tools/setup_local.py paths
 ```
 
-`setup_local.py paths` は、権限ファイルなどの中の `__SHOGI_ROOT__` を、clone した場所の絶対パスに書き換えます。
+最後の行は、設定ファイルの中の `__SHOGI_ROOT__` を、clone した場所のパスに書き換えます。
 
-`cshogi` のビルドには Python の開発用ヘッダー（`python3-dev`）が要ります。
-
-### 2. やねうら王を取得してビルド
+### 2. やねうら王をビルドする
 
 ```bash
 git clone https://github.com/yaneurao/YaneuraOu.git YaneuraOu
@@ -70,51 +86,57 @@ git -C YaneuraOu am "$PWD"/externals/yaneuraou-patches/*.patch
 tools/build_yaneuraou.sh --out work/init/bin/YaneuraOu-NNUE
 ```
 
-- 3行目のパッチを当てると、ループが育てた v12 の探索部から始まります。0から育て直すなら飛ばしてください
-- ARM 以外の CPU では、環境変数 `SHOGI_TARGET_CPU` を指定します（例: `SHOGI_TARGET_CPU=AVX2 tools/build_yaneuraou.sh ...`）
-- `maguchi` というブランチ名はコードの中で決め打ちなので、変えないでください
+- `git am` の行は、このプログラムが見つけた改良を当てます。改良前のやねうら王から始めたいときは飛ばしてください
+- x86 の CPU では、ビルドの行の前に `SHOGI_TARGET_CPU=AVX2` のように付けます。値はやねうら王の `Makefile` の `TARGET_CPU` から選びます
+- ブランチ名 `maguchi` はプログラムが参照するので、変えないでください
 
-### 3. 評価関数を置き、最初のチャンピオンを作る
+### 3. 評価関数を用意する
 
-まず[水匠5](https://github.com/yaneurao/YaneuraOu/releases/tag/suisho5)（`Suisho5.7z`）で動かすのが簡単です。展開した `nn.bin` のあるフォルダを渡します。
+評価関数は、局面の良し悪しを点数にするデータです。このリポジトリには含まれていません。
+
+[水匠5](https://github.com/yaneurao/YaneuraOu/releases/tag/suisho5) の `Suisho5.7z` をダウンロードして展開し、`nn.bin` のあるフォルダを指定します。
 
 ```bash
 .venv/bin/python tools/setup_local.py champion --engine work/init/bin/YaneuraOu-NNUE --eval-dir <nn.binのあるフォルダ> --fv-scale 24
 .venv/bin/python guard/supervisor.py --write-manifest
 ```
 
-できた版 `champion/v1` を凍結したものが、強さの物差し `anchors/suisho5` になります。
+これで最初の版 `champion/v1` と、強さを測る基準 `anchors/suisho5` ができます。
 
-記事の v3 以降と同じ構成にするには、次の2つを変えてから手順2のビルドからやり直します。
+### 4. 動作を確かめる
 
-- [NAGISA_V3](https://github.com/keinoda/YaneuraOu/releases/tag/nagisa-v3) の配布ページの条件を読み、`eval/nn.bin` と `eval/progress.bin` を取り出す
-- `config/engine_edition` を `nagisa` にし、`--fv-scale 28` を指定する（パッチの 0003 が必要）
-
-`autoloop/prompts/common.md` には、NAGISA_V3 と ARM 20コアの環境だと書いてあります。**自分の構成に合わせて書き直してください。** LLM はこれを前提に設計します。
-
-### 4. 対局で確かめる
+同じエンジンどうしを対局させます。Elo の差の範囲に0が入っていれば正常です。
 
 ```bash
 .venv/bin/python tools/match.py --profile stc --sprt "" --games 200 --engine1 champion/v1 --engine2 anchors/suisho5
 ```
 
-中身が同じ2つの対局なので、Elo の差の範囲が0を含めば正常です。
-
-### 5. 空回しでグラフを確かめる
-
-偽のエンジンと偽の Claude で、グラフ全体が進むかを見ます。LLM の利用枠は使いません。
+次に、偽のエンジンと偽の LLM で、ループ全体を空回しします。Claude の利用枠は使いません。
 
 ```bash
 T=$(mktemp -d) && SHOGI_FAKE=1 SHOGI_AUTOLOOP_DB=$T/loop.db SHOGI_AUTOLOOP_STATE=$T/state SHOGI_AUTOLOOP_WORK=$T/work .venv/bin/python autoloop/graph.py run --ticks 200 --interval 0.1
 ```
 
-続けて、Claude の CLI と権限ファイルが想定どおりに効くかを確かめます（短い呼び出しを数回します）。
+最後に、LLM の権限の制限が効いているかを確かめます。Claude を数回呼び出します。
 
 ```bash
 .venv/bin/python tests/check_claude_cli.py
 ```
 
-### 6. 本番を動かす
+### 5. 自分の環境に合わせる
+
+- `autoloop/prompts/common.md`: LLM に伝える前提（CPU と評価関数の種類）です。ARM の20コアと NAGISA_V3 という評価関数の前提で書かれているので、**必ず自分の環境に書き換えてください**
+- `config/match_profiles.json`: 同時に指す局数（`concurrency`）とスレッド数（`Threads`）です。20コア向けの値なので、コア数に合わせて変えます
+
+変えたあとは、`guard/supervisor.py --write-manifest` をもう一度実行します。採用の基準などが知らないうちに書き換わっていないかを、この一覧で見張っています。
+
+### 6. ループを動かす
+
+> [!WARNING]
+> - すべてのコアを使って対局し続けます
+> - Claude の利用枠を上限まで使うことがあります。追加利用（usage credits）の設定と、Anthropic の利用規約を先に確かめてください
+> - LLM が書いたコードを手元でビルドして実行します。サンドボックスと差分検査を通しますが、安全を保証するものではありません
+> - 改良がたまると、自動で Floodgate に接続しようとします。参加しないときは、先に `touch FLOODGATE_STOP` を実行してください
 
 ```bash
 git clone https://github.com/official-stockfish/Stockfish.git deps/stockfish
@@ -122,40 +144,65 @@ mkdir -p logs/autoloop
 .venv/bin/python autoloop/graph.py run
 ```
 
-常駐させる方法、止め方、サンドボックスの設定は [deploy/README.md](deploy/README.md) にあります。止めるときは `touch autoloop/STOP` です。
+止めるときは、別のターミナルで `touch autoloop/STOP` を実行します。常駐させる方法は [deploy/README.md](deploy/README.md) にあります。
 
-**動かす前に知っておくこと**
+状況は、次のコマンドを動かして `http://localhost:8765/` で見られます。
 
-- 対局で全コアを使い続けます。1件の検定に数時間から十数時間かかります
-- サブスクリプションの利用枠を、上限まで使うことがあります。追加利用（usage credits）が無効になっていることと、Anthropic の利用規約を、自分で確かめてください
-- LLM が書いたコードをビルドして実行します。`bwrap` のサンドボックスと差分検査を通しますが、安全を保証するものではありません
+```bash
+.venv/bin/python autoloop/web.py
+```
 
-### 7. Floodgate に出す（任意）
+## そのほかの設定
 
-`autoloop/fgname.py` の `PREFIX` と、`autoloop/kifu_page.html` の同じ名前（`my_engine_`）を、自分の登録名に変えます。`floodgate.json` の形は `tools/csa_client.py` の冒頭にあります。このファイルは権限を600にし、コミットしないでください。
+<details>
+<summary>Floodgate に参加する</summary>
 
-**ループは、前回出した版から +50 Elo 以上伸びると自動で Floodgate に接続します。** 出したくないときは `touch FLOODGATE_STOP` を先に置いてください。
+1. `autoloop/fgname.py` の `PREFIX` と、`autoloop/kifu_page.html` の `ME_PREFIX` を、自分の登録名に変えます（初期値は `my_engine_`）
+2. `FLOODGATE_STOP` を置いていれば消します
+3. `tools/csa_client.py` の冒頭の例を見て `floodgate.json` を作り、`chmod 600 floodgate.json` を実行します。パスワードを含むので、公開しないでください
 
-### 通知（任意）
+</details>
 
-Discord の Webhook の URL を `config/discord_webhook.url`（権限600）に書くと、採用や停止を知らせます。無ければ送りません。
+<details>
+<summary>Discord に通知する</summary>
 
-## 手元と違うところ
+Webhook の URL を `config/discord_webhook.url` に書き、権限を600にします。採用や停止が通知されます。
 
-公開にあたり、手元のコードから次を変えています。
+</details>
 
-- PC のパス、LAN のアドレス、Floodgate の登録名を、目印や仮の名前に置き換えた
-- 状況ページは、既定で自分の PC からだけ見えるようにした
-- `tools/setup_local.py` と、`SHOGI_TARGET_CPU` の指定を足した
-- `PLAN.md` から、公開に向かない一部の節を除いた。日付や経緯は当時のまま
+<details>
+<summary>NAGISA_V3 の評価関数を使う</summary>
+
+上の結果は、途中から [NAGISA_V3](https://github.com/keinoda/YaneuraOu/releases/tag/nagisa-v3) の評価関数を使ったものです。配布ページの条件を確かめてから、次のようにします。再配布は禁じられています。
+
+1. 配布ファイルから `eval/nn.bin` と `eval/progress.bin` を取り出す
+2. `config/engine_edition` の中身を `nagisa` に変える
+3. 手順2のパッチを当てた状態でビルドし直し、手順3を `--fv-scale 28` で行う（すでに `champion/` と `anchors/` があるときは、先に消す）
+
+</details>
+
+## ファイルの構成
+
+| 場所 | 内容 |
+|---|---|
+| `autoloop/` | ループの本体、LLM への指示文（`prompts/`）、状況ページ |
+| `guard/` | 採用の判定、サンドボックス、差分検査、Claude の呼び出し |
+| `tools/` | 自動対局、定数の自動調整、ビルド、Floodgate のクライアント |
+| `config/` | 対局の条件と、LLM の権限 |
+| `externals/` | やねうら王と BulletOu（評価関数の学習ソフト）に当てるパッチ |
+| `positions/` | 対局の開始局面 |
+| `deploy/` | systemd で常駐させる設定 |
+| `PLAN.md` | 開発中の設計メモ。検討の経緯や、今は使っていない案も残っています |
 
 ## ライセンス
 
-このリポジトリは [GPL-3.0](LICENSE) です。やねうら王（GPL-3.0）の改造を含み、探索部の改造には [Stockfish](https://github.com/official-stockfish/Stockfish)（GPL-3.0）を参考にしたものがあります。
+[GPL-3.0](LICENSE) です。やねうら王（GPL-3.0）の改造を含み、探索の改良には [Stockfish](https://github.com/official-stockfish/Stockfish)（GPL-3.0）を参考にしたものがあります。
 
-次のものは、元のライセンスに従います。
+次のものは MIT ライセンスです（`licenses/`）。
 
-- `externals/BulletOu-*.patch`: [BulletOu](https://github.com/yaneurao/BulletOu)（MIT、`licenses/BulletOu-MIT.txt`）への修正
-- `positions/start_sfens_ply24.txt`: [やねうら王互角局面集2025](https://github.com/yaneurao/YaneuraOu/releases/tag/BalancedPositions2025)（MIT）
+- `externals/BulletOu-*.patch`: [BulletOu](https://github.com/yaneurao/BulletOu) への修正
+- `positions/start_sfens_ply24.txt`: [やねうら王互角局面集2025](https://github.com/yaneurao/YaneuraOu/releases/tag/BalancedPositions2025)
 
-土台のソフト、評価関数、定跡を公開してくださっている作者の皆さんに感謝します。
+## 謝辞
+
+やねうら王、BulletOu、水匠、NAGISA、Stockfish をはじめ、ソフトやデータを公開されている作者の皆さんに感謝します。
